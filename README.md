@@ -107,8 +107,8 @@ API France Travail  →  scripts/extraire.py  →  data/brut/<mois>/<ROME>.jsonl
                                             →  data/actives/<date>.csv         les offres actives du jour (rome, id)
                                             →  data/serie.csv                  par jour et par métier : total, nouvelles, modifiées
                        scripts/resumer.py   →  data/resume.json                ce que les pages affichent (+ data/geo/, cache des positions)
-                       index.html + 4 pages →  https://jean-16-maker.github.io/metier/
-                       .github/workflows/veille.yml : GitHub relance tout ça chaque lundi à 8 h (heure de Paris)
+                       index.html + 4 pages →  https://m1marketingventeiae.github.io/metier/
+                       .github/workflows/veille.yml : GitHub relance tout ça chaque lundi matin
 ```
 
 - `scripts/extraire.py` — une recherche `codeROME` par métier, limitée aux annonces créées il y a moins de 62 jours. L'API plafonne à 1 150 offres par requête : quand une
