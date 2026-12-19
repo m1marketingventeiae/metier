@@ -84,6 +84,12 @@ def obtenir_token():
             "invalid_scope": "l'application francetravail.io n'est pas abonnée à l'API « Offres d'emploi v2 ».",
         }.get(e.get("error"), "vérifiez l'application et ses identifiants sur francetravail.io.")
         message = f"Connexion à France Travail refusée ({r.status_code}) : {raison} → {conseil}"
+        if e.get("error") == "invalid_client":
+            # Forme des identifiants, sans jamais les afficher : un identifiant France Travail commence par PAR_,
+            # le secret est une longue suite de caractères (souvent 64) qui, lui, ne commence pas par PAR_.
+            message += (f" [contrôle : FT_CLIENT_ID commence par PAR_ : {'oui' if cid.startswith('PAR_') else 'non'}, "
+                        f"{len(cid)} caractères ; FT_CLIENT_SECRET commence par PAR_ : "
+                        f"{'oui' if secret.startswith('PAR_') else 'non'}, {len(secret)} caractères]")
         if os.getenv("GITHUB_ACTIONS"):              # annotation visible sur la page du run
             print(f"::error title=Token France Travail::{message}")
         sys.exit(message)
