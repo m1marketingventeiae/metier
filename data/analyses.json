@@ -1,0 +1,364 @@
+{
+ "date": "2026-10-26",
+ "libelles": {
+  "D1301": "Management de magasin de détail",
+  "D1302": "Direction de boutique ou de point de vente",
+  "D1509": "Management du réseau commercial de détail",
+  "M1704": "Management relation clientèle (customer success)",
+  "D1402": "Relation commerciale grands comptes et entreprises",
+  "M1707": "Stratégie commerciale",
+  "H1102": "Management et ingénierie d'affaires"
+ },
+ "echantillon": {
+  "total": 2630,
+  "cdi_temps_plein": 2249,
+  "hors_plage": 3,
+  "n": 2246,
+  "asymetrie": 1.33
+ },
+ "h1": {
+  "groupes": [
+   "Retail & expérience client",
+   "Direction commerciale & international"
+  ],
+  "n": [
+   1441,
+   805
+  ],
+  "moyenne": [
+   39838.0,
+   49240.0
+  ],
+  "mediane": [
+   35000.0,
+   45000.0
+  ],
+  "ecart_type": [
+   15202.0,
+   15384.0
+  ],
+  "asymetrie": [
+   1.7,
+   1.1
+  ],
+  "levene_p": 0.0481,
+  "welch_t": -13.95,
+  "welch_p": 7.022695948357178e-42,
+  "mann_whitney_p": 3.626449411729022e-60,
+  "cohen_d": -0.62,
+  "ecart_moyennes": -9402.0
+ },
+ "h1_par_niveau": {
+  "charge": {
+   "n": [
+    202,
+    399
+   ],
+   "mediane": [
+    33000.0,
+    42500.0
+   ],
+   "moyenne": [
+    36358.0,
+    43546.0
+   ],
+   "welch_p": 1.8256207513355262e-11,
+   "cohen_d": -0.64
+  },
+  "responsable": {
+   "n": [
+    966,
+    245
+   ],
+   "mediane": [
+    34200.0,
+    46500.0
+   ],
+   "moyenne": [
+    38998.0,
+    49313.0
+   ],
+   "welch_p": 8.442515042583811e-19,
+   "cohen_d": -0.69
+  },
+  "directeur": {
+   "n": [
+    204,
+    128
+   ],
+   "mediane": [
+    42500.0,
+    70000.0
+   ],
+   "moyenne": [
+    47320.0,
+    69421.0
+   ],
+   "welch_p": 5.048886323197707e-34,
+   "cohen_d": -1.41
+  }
+ },
+ "h2": {
+  "groupes": [
+   "Île-de-France",
+   "Hors Île-de-France"
+  ],
+  "n": [
+   515,
+   1680
+  ],
+  "moyenne": [
+   46332.0,
+   41998.0
+  ],
+  "mediane": [
+   42500.0,
+   38500.0
+  ],
+  "ecart_type": [
+   16695.0,
+   15348.0
+  ],
+  "asymetrie": [
+   1.13,
+   1.44
+  ],
+  "levene_p": 0.0029,
+  "welch_t": 5.25,
+  "welch_p": 1.948620315822302e-07,
+  "mann_whitney_p": 1.7117195415150974e-08,
+  "cohen_d": 0.28,
+  "ecart_moyennes": 4334.0
+ },
+ "h3": {
+  "tableau": {
+   "Grands comptes (D1402)": {
+    "0": 175,
+    "1": 20
+   },
+   "Magasin (D1301, D1302)": {
+    "0": 457,
+    "1": 17
+   }
+  },
+  "part_anglais_pct": {
+   "Grands comptes (D1402)": 10.3,
+   "Magasin (D1301, D1302)": 3.6
+  },
+  "attendu_min": 10.8,
+  "chi2": 11.76,
+  "ddl": 1,
+  "p": 0.0006038247536873769,
+  "v_cramer": 0.133,
+  "odds_ratio": 3.07,
+  "sept_metiers": {
+   "chi2": 103.82,
+   "ddl": 6,
+   "p": 3.9935210241266184e-20,
+   "v_cramer": 0.267,
+   "attendu_min": 1.1,
+   "part_anglais_pct": {
+    "H1102": 28.8,
+    "M1707": 16.4,
+    "M1704": 13.6,
+    "D1402": 10.3,
+    "D1509": 7.1,
+    "D1302": 3.6,
+    "D1301": 0.0
+   }
+  }
+ },
+ "anova": {
+  "levene_p": 3.571190006260703e-98,
+  "f": 128.9,
+  "p": 2.289993778932651e-140,
+  "welch_f": 182.23,
+  "welch_ddl": [
+   6,
+   652.3
+  ],
+  "welch_p": 7.784036063304245e-136,
+  "kruskal_p": 2.9135723604870535e-147,
+  "eta2": 0.257,
+  "par_metier": {
+   "M1707": {
+    "n": 455,
+    "moyenne": 52971.0,
+    "mediane": 52500.0
+   },
+   "D1509": {
+    "n": 91,
+    "moyenne": 53789.0,
+    "mediane": 48500.0
+   },
+   "D1402": {
+    "n": 370,
+    "moyenne": 48495.0,
+    "mediane": 47250.0
+   },
+   "H1102": {
+    "n": 350,
+    "moyenne": 44390.0,
+    "mediane": 43250.0
+   },
+   "M1704": {
+    "n": 230,
+    "moyenne": 41362.0,
+    "mediane": 41500.0
+   },
+   "D1301": {
+    "n": 239,
+    "moyenne": 38414.0,
+    "mediane": 35500.0
+   },
+   "D1302": {
+    "n": 511,
+    "moyenne": 31065.0,
+    "mediane": 30000.0
+   }
+  }
+ },
+ "correlation": {
+  "n": 1246,
+  "spearman_rho": 0.316,
+  "spearman_p": 3.318937776344703e-30,
+  "pearson_r_log": 0.381,
+  "pearson_p": 2.075060866734889e-44,
+  "manquants": 1000
+ },
+ "regression": {
+  "n": 2195,
+  "r2": 0.326,
+  "r2_ajuste": 0.323,
+  "f_p": 9.132647337638571e-230,
+  "coefficients": {
+   "Intercept": {
+    "b": 10.6747,
+    "effet_pct": 4324470.2,
+    "ic95_pct": [
+     4201508.8,
+     4451030.1
+    ],
+    "p": 0.0
+   },
+   "C(niveau)[T.assistant]": {
+    "b": -0.1797,
+    "effet_pct": -16.4,
+    "ic95_pct": [
+     -22.4,
+     -10.1
+    ],
+    "p": 1.5298065184992712e-06
+   },
+   "C(niveau)[T.charge]": {
+    "b": -0.0726,
+    "effet_pct": -7.0,
+    "ic95_pct": [
+     -9.8,
+     -4.1
+    ],
+    "p": 3.1527927518776796e-06
+   },
+   "C(niveau)[T.directeur]": {
+    "b": 0.2096,
+    "effet_pct": 23.3,
+    "ic95_pct": [
+     19.0,
+     27.8
+    ],
+    "p": 1.5166896275873436e-30
+   },
+   "C(niveau)[T.autre]": {
+    "b": 0.0458,
+    "effet_pct": 4.7,
+    "ic95_pct": [
+     -2.2,
+     12.0
+    ],
+    "p": 0.1840862395114381
+   },
+   "C(source)[T.HelloWork]": {
+    "b": 0.2061,
+    "effet_pct": 22.9,
+    "ic95_pct": [
+     19.3,
+     26.6
+    ],
+    "p": 2.391208273620416e-42
+   },
+   "C(source)[T.Adzuna]": {
+    "b": 0.2121,
+    "effet_pct": 23.6,
+    "ic95_pct": [
+     18.0,
+     29.5
+    ],
+    "p": 4.495971461567266e-19
+   },
+   "C(source)[T.Indeed]": {
+    "b": 0.0168,
+    "effet_pct": 1.7,
+    "ic95_pct": [
+     -4.4,
+     8.1
+    ],
+    "p": 0.5930803745925275
+   },
+   "C(source)[T.Welcome to the Jungle]": {
+    "b": 0.1318,
+    "effet_pct": 14.1,
+    "ic95_pct": [
+     7.2,
+     21.5
+    ],
+    "p": 3.675472882873615e-05
+   },
+   "retail": {
+    "b": -0.2844,
+    "effet_pct": -24.8,
+    "ic95_pct": [
+     -26.8,
+     -22.7
+    ],
+    "p": 1.149176874320627e-94
+   },
+   "idf": {
+    "b": 0.0844,
+    "effet_pct": 8.8,
+    "ic95_pct": [
+     5.5,
+     12.3
+    ],
+    "p": 1.3116015340096074e-07
+   }
+  },
+  "controle_france_travail": {
+   "n": 1247,
+   "r2": 0.276,
+   "retail": {
+    "effet_pct": -27.3,
+    "p": 5.5550975689117515e-84
+   },
+   "idf": {
+    "effet_pct": 4.6,
+    "p": 0.036076207493944294
+   }
+  },
+  "controle_experience": {
+   "n": 1230,
+   "r2": 0.334,
+   "retail": {
+    "effet_pct": -23.5,
+    "p": 1.1363305034250137e-53
+   },
+   "idf": {
+    "effet_pct": 2.4,
+    "p": 0.24325760534822272
+   },
+   "exp_ans": {
+    "effet_pct": 4.1,
+    "p": 1.3818093938546662e-23
+   }
+  }
+ }
+}

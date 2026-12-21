@@ -27,6 +27,21 @@ marketing, IAE Clermont Auvergne) : même chaîne API → données → Action pl
 3. Quelles langues, quels outils (CRM, ERP, merchandising, KPI) reviennent le plus ?
 4. Quelles enseignes et quels secteurs recrutent : distribution, luxe, industrie, services ?
 
+## Les tests des hypothèses (dossier)
+
+`python3 -W ignore scripts/analyser.py` relit `data/resume.json` et écrit :
+- `analyses.md` : le compte rendu, hypothèse par hypothèse (variables, test choisi, condition vérifiée,
+  résultat, taille d'effet, limites) ;
+- `data/analyses.json` : les mêmes chiffres, bruts.
+
+Hypothèses testées : H1 le retail paie moins que la direction commerciale, à niveau égal (test t de Welch,
+puis régression) ; H2 le salaire affiché est plus élevé en Île-de-France (Welch, régression) ; H3 l'anglais est
+plus demandé dans les offres grands comptes que magasin (khi-deux). En plus : ANOVA du salaire par métier,
+corrélation expérience × salaire, régression de log(salaire) sur groupe, région, niveau et source.
+
+Règles : salaires = CDI non partiels, milieu de la fourchette, 15 000 à 200 000 € ; H3 et l'expérience sur les
+seules offres France Travail, car les autres sources n'ont pas de description. À relancer après chaque extraction.
+
 ## Offres de Welcome to the Jungle
 
 `data/externes/wttj.csv` : offres relevées dans le navigateur, page « jobs-matches » d'un compte connecté (rôle « responsable de magasin », France,
