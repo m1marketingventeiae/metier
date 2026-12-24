@@ -3,174 +3,53 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Retail, expérience client et direction commerciale internationale — le marché, lu dans les offres</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.css">
-<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/MarkerCluster.min.css">
-<script src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<link rel="stylesheet" href="assets/commun.css?v=7">
+<title>Quitter le magasin ? Les salaires du retail, lus dans les annonces</title>
+<meta name="description" content="Étude des salaires affichés dans le retail, la relation client et la direction commerciale : ce que rapporte le fait de quitter le magasin.">
+<link rel="stylesheet" href="assets/site.css?v=1">
 </head>
-<body>
+<body class="etude">
+<script src="assets/nav.js?v=1"></script>
 <main>
-  <div id="nav-ici"></div>
-  <h1>Retail, expérience client et direction commerciale internationale — le marché, lu dans les offres</h1>
-  <p class="sous" id="sous">Chargement des données…</p>
-
-  <!-- ============ 1. FILTRES (posés par commun.js) ============ -->
-  <div id="filtres-ici"></div>
-
-  <!-- ============ 2. EN CHIFFRES ============ -->
-  <h2>En chiffres</h2>
-  <div class="chiffres" id="chiffres"></div>
-
-  <!-- ============ 3. OÙ SONT LES OFFRES ============ -->
-  <h2>Où sont les offres</h2>
-  <div class="carte large"><h3>Chaque point est une offre — survolez pour la lire, cliquez pour l'ouvrir</h3>
-    <div class="carte-outils">
-      <button data-vue="france">France</button>
-      <button data-vue="clermont">Clermont</button>
-      <button data-vue="aura">Auvergne-Rhône-Alpes</button>
-      <button data-vue="paris">Île-de-France</button>
-      <button data-fond="gris" class="actif">Fond gris</button>
-      <button data-fond="osm">Fond OpenStreetMap</button>
-      <span class="legende"><span><i style="background:#0a5cff"></i>retail &amp; expérience client</span><span><i style="background:#ff6a00"></i>direction commerciale &amp; international</span></span>
-    </div>
-    <div id="map"></div>
-    <p class="note" id="note-carte"></p></div>
-  <div class="carte" style="margin-top:16px"><h3>De la collecte aux offres analysées <small>— ce qui a été retiré, et pourquoi</small></h3>
-    <div class="zone"><canvas id="g-trace"></canvas></div><p class="lecture" id="l-trace"></p></div>
-  <div class="grille" style="margin-top:16px">
-    <div class="carte"><h3>Répartition par métier <small>— part des offres sélectionnées</small></h3><div class="zone ronde"><canvas id="g-metiers"></canvas></div><p class="lecture" id="l-metiers"></p></div>
-    <div class="carte"><h3>Répartition par niveau de poste <small>— de junior à directeur</small></h3><div class="zone ronde"><canvas id="g-niveaux"></canvas></div><p class="lecture" id="l-niveaux"></p></div>
-    <div class="carte"><h3>Répartition par type de contrat</h3><div class="zone ronde"><canvas id="g-contrats"></canvas></div><p class="lecture" id="l-contrats"></p><div id="t-contrats"></div></div>
-    <div class="carte"><h3>Où sont les offres ? <small>— les 10 départements qui en ont le plus</small></h3><div class="zone"><canvas id="g-departements"></canvas></div><p class="lecture" id="l-departements"></p></div>
-  </div>
-
-  <!-- ============ 4. LE RESTE, PAGE PAR PAGE ============ -->
-  <h2>Le reste, page par page <small>— vos filtres vous suivent</small></h2>
-  <div class="liens">
-    <a class="lien" href="salaires.html"><b>Ce que ça paie</b><span><i id="cle-salaires">—</i> — fourchettes par niveau, par métier, par contrat, et Île-de-France ou ailleurs.</span></a>
-    <a class="lien" href="exigences.html"><b>Ce qu'on vous demande</b><span><i id="cle-exigences">—</i> — expérience, formation, outils et compétences cités dans les annonces.</span></a>
-    <a class="lien" href="recruteurs.html"><b>Qui recrute</b><span><i id="cle-recruteurs">—</i> — entreprises, secteurs, niveau de poste par métier, et les dernières offres.</span></a>
-    <a class="lien" href="mouvement.html"><b>Le marché bouge</b><span><i id="cle-mouvement">—</i> — les extractions successives, la fraîcheur des annonces, et les limites de ces chiffres.</span></a>
-    <a class="lien" href="desordre.html"><b>Qualité des données</b><span><i id="cle-desordre">—</i> — ce qui manque, le salaire en texte et en trois unités, les doublons, les positions approximatives.</span></a>
-  </div>
-
-  <footer id="pied"></footer>
+<section class="bande jaune"><div>
+<h1>Les postes en magasin sont affichés <span data-v="h2.paires.1.ecart|mille"></span> de moins par an</h1>
+<p class="chapo">C'est l'écart de salaire moyen avec la direction commerciale, mesuré sur <span data-v="echantillon.salaires|n"></span> CDI au 26 octobre 2026. Ni le niveau de poste, ni l'expérience, ni la région ne l'expliquent.</p>
+<div class="rayon"><div class="etiquette"><b>Magasin</b><span>Responsable ou directeur de boutique, management de magasin</span><strong><span data-v="h2.groupes.Magasin.mediane|eur"></span></strong><svg data-code="Magasin" aria-hidden="true"></svg><small>médiane de <span data-v="h2.groupes.Magasin.n|n"></span> offres</small></div><div class="etiquette"><b>Réseau et client</b><span>Animation de réseau, relation client, grands comptes</span><strong><span data-v="h2.groupes.Réseau et client.mediane|eur"></span></strong><svg data-code="Réseau et client" aria-hidden="true"></svg><small>médiane de <span data-v="h2.groupes.Réseau et client.n|n"></span> offres</small></div><div class="etiquette"><b>Direction commerciale</b><span>Stratégie commerciale, ingénierie d'affaires</span><strong><span data-v="h2.groupes.Direction commerciale.mediane|eur"></span></strong><svg data-code="Direction commerciale" aria-hidden="true"></svg><small>médiane de <span data-v="h2.groupes.Direction commerciale.n|n"></span> offres</small></div></div>
+<p class="note">Salaires bruts annuels affichés. Chaque trait du code-barres représente 2,5 % des offres, placé selon son salaire, de 15 000 à 100 000 €.</p>
+</div></section>
+<section class="bande "><div>
+<div class="deux"><div><h2>Le retail ne forme pas un bloc</h2>
+<p>Nous voulions savoir si le retail paie moins que la direction commerciale. Pris en entier, oui : <span data-v="h1.ecart|eur"></span> de moins en moyenne.</p>
+<p>Mais ce chiffre mélange deux mondes. Quand on sépare le magasin du reste, c'est lui qui porte l'écart. Les métiers de réseau, de relation client et de grands comptes affichent en moyenne presque autant que la direction commerciale.</p>
+<p class="note">Une réserve : sur les seules annonces de France Travail, cette deuxième famille paie nettement moins (<span data-v="robustesse.1.medianes.1|eur"></span> de médiane contre <span data-v="robustesse.1.medianes.2|eur"></span>). Le magasin, lui, reste dernier dans toutes les sources.</p></div>
+<div><figure><div class="t">Comment se répartissent les salaires affichés</div><div class="g" data-g="familles"></div><figcaption>Les offres en magasin se serrent autour de 30 000 €, celles des deux autres familles s'étalent bien au-delà de 50 000 €. <span data-v="echantillon.salaires|n"></span> CDI, au 26 octobre 2026, toutes sources.</figcaption></figure></div></div>
+</div></section>
+<section class="bande doux"><div>
+<div class="deux"><div><h2>Devenir directeur de magasin ne suffit pas à combler l'écart</h2>
+<p>La moitié des postes de direction en magasin affichent moins de <span data-v="niveaux.Magasin.directeur.mediane|eur"></span>. Pour un simple responsable en direction commerciale, la médiane est déjà à <span data-v="niveaux.Direction commerciale.responsable.mediane|eur"></span>.</p>
+<p>À niveau de poste, expérience et région égaux, l'écart avec la direction commerciale reste de <span data-v="h3.modeles.2.coefs.Magasin.b|cent"></span> sur les annonces de France Travail.</p></div>
+<div><figure><div class="t">Salaire médian selon le niveau de poste</div><div class="g" data-g="niveaux"></div><figcaption>Le point est la médiane, la barre claire couvre la moitié centrale des offres. À chaque niveau, le magasin est le moins payé. Niveau déduit de l'intitulé, CDI au 26 octobre 2026.</figcaption></figure><p class="legende"><span><i style="background:var(--magasin)"></i>Magasin</span><span><i style="background:var(--reseau)"></i>Réseau et client</span><span><i style="background:var(--commercial)"></i>Direction commerciale</span></p></div></div>
+</div></section>
+<section class="bande "><div>
+<h2>Nos hypothèses, et ce que les tests en disent</h2>
+<div class="table"><table class="verdicts"><thead><tr><th>Hypothèse</th><th>Résultat</th><th>Taille de l'effet</th><th>Verdict</th></tr></thead><tbody>
+<tr><td><a href="tests.html#h1">H1. Le retail paie moins que la direction commerciale</a></td><td><span data-v="h1.ecart|eurs"></span>, <span data-v="h1.p|p"></span></td><td>d = <span data-v="h1.d|abs2"></span>, <span data-v="h1.d|effet_d"></span></td><td><span class="verdict oui">Confirmée</span></td></tr>
+<tr><td><a href="tests.html#h2">H2. L'écart vient surtout du magasin</a></td><td>F = <span data-v="h2.welch_f|d1"></span>, <span data-v="h2.welch_p|p"></span></td><td>êta² = <span data-v="h2.eta2|d2"></span>, <span data-v="h2.eta2|effet_eta"></span></td><td><span class="verdict oui">Confirmée</span></td></tr>
+<tr><td><a href="tests.html#h3">H3. L'écart subsiste à profil égal</a></td><td><span data-v="h3.modeles.2.coefs.Magasin.b|eurs"></span>, <span data-v="h3.modeles.2.coefs.Magasin.p|p"></span></td><td>R² = <span data-v="h3.modeles.2.r2|d2"></span></td><td><span class="verdict oui">Confirmée</span></td></tr>
+<tr><td><a href="tests.html#h4">H4. L'Île-de-France paie mieux</a></td><td><span data-v="h4.ecart|eurs"></span> brut, <span data-v="h3.modeles.2.coefs.Île-de-France.b|eurs"></span> à profil égal (<span data-v="h3.modeles.2.coefs.Île-de-France.p|p"></span>)</td><td>d = <span data-v="h4.d|abs2"></span>, <span data-v="h4.d|effet_d"></span></td><td><span class="verdict reserve">En partie</span></td></tr>
+<tr><td><a href="tests.html#h5">H5. Toutes les familles n'ouvrent pas autant aux débutants</a></td><td>chi² = <span data-v="h5.chi2|d1"></span>, <span data-v="h5.p|p"></span></td><td>V = <span data-v="h5.v|d2"></span>, <span data-v="h5.v|effet_v"></span></td><td><span class="verdict oui">Confirmée</span></td></tr>
+<tr><td><a href="tests.html#h6">H6. L'anglais est moins cité en magasin</a></td><td>chi² = <span data-v="h6.chi2|d1"></span>, <span data-v="h6.p|p"></span></td><td>V = <span data-v="h6.v|d2"></span>, <span data-v="h6.v|effet_v"></span></td><td><span class="verdict oui">Confirmée</span></td></tr>
+<tr><td><a href="tests.html#h7">H7. Les grandes entreprises paient mieux</a></td><td><span data-v="entreprises.modele.coefs.Grande entreprise.b|eurs"></span> à profil égal (<span data-v="entreprises.modele.coefs.Grande entreprise.p|p"></span>)</td><td>êta² = <span data-v="entreprises.anova.eta2|d3"></span>, <span data-v="entreprises.anova.eta2|effet_eta"></span></td><td><span class="verdict non">Non confirmée</span></td></tr>
+</tbody></table></div>
+</div></section>
+<section class="bande doux"><div>
+<h2>Aller plus loin</h2><div class="pages">
+<a href="situer.html"><b>Situer une offre</b><span>Comparez un salaire proposé aux annonces du même type.</span></a>
+<a href="recommandations.html"><b>Recommandations</b><span>Ce que nous en tirons, et ce que ces données ne permettent pas de dire.</span></a>
+<a href="donnees.html"><b>Les données</b><span>Les sources, le nettoyage, les variables et le groupe témoin.</span></a>
+<a href="explorer.html"><b>Explorer les offres</b><span>La carte de France, les filtres par métier et les annonces une à une.</span></a></div>
+</div></section>
 </main>
-
-<script src="assets/commun.js?v=8"></script>
-<script>
-/* ============ Accueil : chiffres, carte, départements, contrats ============ */
-let carte, calque;
-
-function rendre(offres, D) {
-  const lib = Commun.lib;
-  const n = offres.length;
-
-  /* ---- En chiffres ---- */
-  const avecSal = offres.filter(o => o.smin != null);
-  const mins = avecSal.map(o => o.smin), maxs = avecSal.map(o => o.smax != null ? o.smax : o.smin);
-  const debutants = offres.filter(debutantAccepte).length;
-  const tuiles = [
-    [n, "offres sélectionnées"],
-    [offres.filter(o => IDF.has(o.dep)).length, "en Île-de-France"],
-    [offres.filter(o => o.dep && !IDF.has(o.dep)).length, "dans le reste de la France"],
-    [offres.filter(o => familleContrat(o) === "alt").length, "en alternance"],
-    [pct(debutants, n) + " %", `acceptent un débutant (${debutants})`],
-    [pct(avecSal.length, n) + " %", `affichent un salaire (${avecSal.length})`],
-    [avecSal.length ? euro(mediane(mins), 100) + " → " + euro(mediane(maxs), 100) : "—", "brut annuel affiché, médiane des minima → des maxima"],
-    [avecSal.length ? euro(net(mediane(mins)), 10) + " → " + euro(net(mediane(maxs)), 10) : "—", "net mensuel estimé (× 0,78 / 12, avant impôt)"],
-  ];
-  document.getElementById("chiffres").innerHTML = tuiles.map(([v, l]) => `<div class="chiffre"><b>${v}</b><span>${l}</span></div>`).join("");
-
-  /* ---- Carte + départements + contrats ---- */
-  calque.clearLayers();
-  let places = 0;
-  for (const o of offres) {
-    if (o.lat == null) continue;
-    places++;
-    const g = lib[o.rome] && lib[o.rome].groupe;
-    const m = L.circleMarker([o.lat, o.lon], { radius: 6, color: "#fff", weight: 1, fillColor: COULEURS[g] || couleur, fillOpacity: o.prec === "departement" ? .45 : .9 });
-    m.bindPopup(`<b>${o.intitule}</b>${o.entreprise || "employeur non précisé"} · ${o.lieu || ""}<br>${libContratOffre(o)}${salaireCourt(o) ? " · " + salaireCourt(o) : ""}<br><span style="color:#888">${(lib[o.rome] && lib[o.rome].libelle) || o.rome} · ${libNiv(niv(o))}${o.prec !== "offre" ? " · position : " + o.prec : ""}</span>`, { closeButton: false });
-    m.on("mouseover", function () { this.openPopup(); });
-    m.on("mouseout", function () { this.closePopup(); });
-    if (o.url) m.on("click", () => window.open(o.url, "_blank", "noopener"));
-    calque.addLayer(m);
-  }
-  document.getElementById("note-carte").textContent =
-    `${places} offres placées, ${n - places} sans lieu précis (« France », « Île-de-France »…). Les chiffres sont des grappes : cliquez pour zoomer, molette ou boutons pour naviguer. Point pâle : placé au centre du département.`;
-
-  /* ---- Trace du nettoyage : avant tout graphique, d'où viennent les offres analysées (TD 1) ---- */
-  const trace = D.trace || [];
-  if (trace.length) {
-    zoneSelonBarres("g-trace", trace.length, 34);
-    dessiner("g-trace", "bar",
-      { labels: trace.map(t => [].concat(t[0], t[2] ? "− " + t[2].toLocaleString("fr-FR") : "")),
-        datasets: [{ data: trace.map(t => t[1]), backgroundColor: trace.map((t, i) => i === 0 ? "#a7c9ff" : i === trace.length - 1 ? "#2a6ad4" : "#5f9bf5"), borderRadius: 4 }] },
-      { indexAxis: "y", layout: { padding: { right: 50 } },
-        plugins: { tooltip: { callbacks: { label: c => `${c.parsed.x.toLocaleString("fr-FR")} offres restantes` } } },
-        scales: { x: { beginAtZero: true, title: { display: true, text: "offres restantes" } }, y: { grid: { display: false }, ticks: { autoSkip: false } } } },
-      [{ id: "boutBarre", afterDatasetsDraw(ch) { const { ctx } = ch; ctx.save(); ctx.font = "600 12px system-ui, sans-serif"; ctx.fillStyle = "#1d1d1f"; ctx.textBaseline = "middle";
-          ch.getDatasetMeta(0).data.forEach((b, i) => ctx.fillText(trace[i][1].toLocaleString("fr-FR"), b.x + 6, b.y)); ctx.restore(); } }]);
-    lecture("l-trace", `On part de ${trace[0][1].toLocaleString("fr-FR")} offres collectées et on en garde ${trace[trace.length - 1][1].toLocaleString("fr-FR")} : les analyses portent sur ces ${trace[trace.length - 1][1].toLocaleString("fr-FR")} offres, pas sur ${trace[0][1].toLocaleString("fr-FR")} (la plus forte perte vient des annonces sans salaire : ${trace.find(t => /salaire/.test(t[0]))[2].toLocaleString("fr-FR")}).`);
-  }
-
-  // Ordre de lecture : d'abord le métier, puis le niveau de poste, puis le contrat, enfin le lieu.
-  const parMetier = compter(offres, o => o.rome);
-  camembert("g-metiers", parMetier.map(x => (lib[x[0]] && lib[x[0]].libelle) || x[0]), parMetier.map(x => x[1]));
-  const niveauxPresents = NIVEAUX.map(([k, l]) => [k, l, offres.filter(o => niv(o) === k).length]).filter(x => x[2] > 0);
-  camembert("g-niveaux", niveauxPresents.map(x => x[1]), niveauxPresents.map(x => x[2]), niveauxPresents.map(x => COUL_NIV[x[0]]));
-  const contrats = CONTRATS.map(([k, l]) => [k, l, offres.filter(o => familleContrat(o) === k).length]).filter(x => x[2] > 0);
-  camembert("g-contrats", contrats.map(x => x[1]), contrats.map(x => x[2]), contrats.map(x => COUL_CONTRAT[x[0]]));
-  const deps = compter(offres, o => o.dep || null).slice(0, 10);
-  zoneSelonBarres("g-departements", deps.length, 30);
-  barres("g-departements", deps.map(x => x[0]), deps.map(x => x[1]), true, " offres");
-
-  // Une phrase de lecture sous chaque graphique : ce qu'on voit, sur combien d'offres.
-  if (parMetier.length) lecture("l-metiers", `${(lib[parMetier[0][0]] || {}).libelle || parMetier[0][0]} est le métier le plus représenté : ${parMetier[0][1]} offres sur ${n} (${pct(parMetier[0][1], n)} %).`);
-  if (niveauxPresents.length) { const top = [...niveauxPresents].sort((a, b) => b[2] - a[2])[0]; lecture("l-niveaux", `Niveau le plus fréquent : ${top[1]}, ${top[2]} offres sur ${n} (${pct(top[2], n)} %) ; niveau déduit de l'intitulé.`); }
-  tableauFrequences("t-contrats", contrats.map(x => [x[1], x[2]]).sort((a, b) => b[1] - a[1]), n);
-  if (contrats.length) { const top = [...contrats].sort((a, b) => b[2] - a[2])[0]; lecture("l-contrats", `${top[1]} : ${top[2]} offres sur ${n} (${pct(top[2], n)} %). Un contrat non précisé (Adzuna, parfois Indeed) est supposé CDI.`); }
-  if (deps.length) lecture("l-departements", `Le département ${deps[0][0]} compte le plus d'offres : ${deps[0][1]} sur ${n} (${pct(deps[0][1], n)} %) ; les offres sans département ne sont pas comptées.`);
-
-  /* ---- Le chiffre-clé de chaque page ---- */
-  const employeurs = new Set(offres.map(o => o.entreprise).filter(Boolean)).size;
-  const fraiches = offres.map(age).filter(j => j != null && j >= 0 && j < 7).length;
-  const extractions = (D.serie || []).length;
-  // Accord au pluriel : le nom et l'adjectif prennent un « s », le verbe prend « nt ».
-  // Sans ça on lit « 0 employeur différents » ou « 944 offres affiche un salaire ».
-  const s = k => k > 1 ? "s" : "", nt = k => k > 1 ? "nt" : "";
-  document.getElementById("cle-salaires").textContent = `${avecSal.length} offre${s(avecSal.length)} affiche${nt(avecSal.length)} un salaire`;
-  document.getElementById("cle-exigences").textContent = `${debutants} offre${s(debutants)} accepte${nt(debutants)} un débutant`;
-  document.getElementById("cle-recruteurs").textContent = `${employeurs} employeur${s(employeurs)} différent${s(employeurs)}`;
-  const X = D.desordre;
-  if (X) document.getElementById("cle-desordre").textContent = `${pct(X.sans_salaire, X.total)} % des offres collectées sans salaire`;
-  document.getElementById("cle-mouvement").textContent = `${fraiches} offre${s(fraiches)} de moins de 7 jours, ${extractions} extraction${s(extractions)}`;
-}
-
-/* ---- La carte, créée une fois : elle n'attend pas les données ---- */
-const VUES = { france: [[46.4, 2.4], 6], clermont: [[45.78, 3.09], 11], aura: [[45.5, 4.6], 8], paris: [[48.8, 2.4], 10] };
-const FONDS = {
-  gris: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution: "Tiles &copy; Esri, HERE, Garmin, OpenStreetMap" }),
-  osm: L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" }),
-};
-carte = L.map("map", { scrollWheelZoom: true, zoomSnap: .5, zoomControl: true }).setView(...VUES.france);
-FONDS.gris.addTo(carte);
-// Grappes : un chiffre par zone tant qu'on est loin, les points individuels dès qu'on zoome.
-calque = L.markerClusterGroup({
-  maxClusterRadius: 45, disableClusteringAtZoom: 12, spiderfyOnMaxZoom: true, showCoverageOnHover: false, chunkedLoading: true,
-  iconCreateFunction: c => { const k = c.getChildCount(), t = k < 10 ? "petite" : k < 100 ? "moyenne" : "grande", dia = k < 10 ? 28 : k < 100 ? 36 : 46;
-    return L.divIcon({ html: `<div class="grappe ${t}" style="width:${dia}px;height:${dia}px">${k}</div>`, className: "", iconSize: [dia, dia] }); }
-}).addTo(carte);
-document.querySelectorAll("[data-vue]").forEach(b => b.addEventListener("click", () => carte.flyTo(...VUES[b.dataset.vue])));
-document.querySelectorAll("[data-fond]").forEach(b => b.addEventListener("click", () => {
-  Object.values(FONDS).forEach(fo => carte.removeLayer(fo)); FONDS[b.dataset.fond].addTo(carte);
-  document.querySelectorAll("[data-fond]").forEach(x => x.classList.toggle("actif", x === b));
-}));
-
-Commun.demarrer(rendre);
-</script>
+<script src="assets/etude.js?v=1"></script>
+<script>Etude.demarrer();</script>
 </body>
 </html>

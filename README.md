@@ -1,46 +1,48 @@
-# Le marché de mon métier — retail, expérience client et direction commerciale internationale
+# Quitter le magasin ?
 
-Une veille hebdomadaire des offres d'emploi visées par le master marketing-vente,
-spécialité DCIB (direction commerciale et international business), et le
-parcours management retail et expérience client. Chaque lundi à 8 h, une Action GitHub
-interroge l'API France Travail, enregistre les offres du jour et publie les
-chiffres sur GitHub Pages.
+Dossier de groupe du M1 Marketing-vente, IAE Clermont Auvergne. Le site : https://m1marketingventeiae.github.io/metier/
 
-Adapté du dépôt de démonstration
-[VincentFavarin/metier](https://github.com/VincentFavarin/metier) (métiers du
-marketing, IAE Clermont Auvergne) : même chaîne API → données → Action planifiée
-→ pages, autres métiers, autre grille d'outils.
+**Notre question** : le retail paie-t-il moins que la direction commerciale, et d'où vient l'écart ?
+
+Adapté du dépôt du cours [VincentFavarin/metier](https://github.com/VincentFavarin/metier) : autres métiers, autres sources,
+et une étude statistique par-dessus.
+
+**Les données s'arrêtent au 26 octobre 2026.** Nous n'avons plus de clés pour l'API France Travail. Rien d'autre n'en dépend :
+le site, le nettoyage et les tests fonctionnent sans aucune clé.
 
 | Page | |
 |---|---|
-| `index.html` | les filtres, les chiffres, la carte de France |
-| `salaires.html` | fourchettes par niveau, métier, contrat, territoire |
-| `exigences.html` | expérience, diplôme, outils, langues, compétences |
-| `recruteurs.html` | entreprises, secteurs, employeurs ouverts aux débutants |
-| `mouvement.html` | les extractions successives, la fraîcheur des annonces |
-| `desordre.html` | le désordre de la base brute : ce qui manque, le format du salaire, les doublons, les positions (TD 1) |
+| `index.html` | la question, le résultat principal, le verdict de chaque hypothèse |
+| `tests.html` | une fiche par hypothèse : variables, test, condition, résultat, taille d'effet, conclusion |
+| `situer.html` | comparer un salaire proposé aux offres du même type |
+| `recommandations.html` | ce qu'on en tire, et les limites |
+| `donnees.html` | sources, nettoyage, variables, groupe témoin, croisement avec la base des entreprises |
+| `explorer.html` et `salaires`, `exigences`, `recruteurs`, `mouvement`, `desordre` | les offres avec filtres, carte et graphiques descriptifs (TD 1) |
 
-## Les questions que je pose à ce marché
+## Refaire les calculs
 
-1. Combien d'offres, et où : ma région, l'Île-de-France, les grandes métropoles ?
-2. Quels contrats et quels salaires affichés, du responsable de magasin au directeur commercial ?
-3. Quelles langues, quels outils (CRM, ERP, merchandising, KPI) reviennent le plus ?
-4. Quelles enseignes et quels secteurs recrutent : distribution, luxe, industrie, services ?
+```
+pip install -r requirements.txt
+python3 scripts/resumer.py        # nettoie et assemble les offres -> data/resume.json
+python3 scripts/temoin.py         # groupe témoin marketing, depuis le dépôt du cours -> data/temoin.json
+python3 scripts/entreprises.py    # base publique des entreprises, sans clé -> data/entreprises.json
+python3 scripts/analyser.py       # tous les tests -> data/analyses.json
+python3 -m http.server 8125       # puis http://localhost:8125
+```
 
-## Les tests des hypothèses (dossier)
+Les chiffres des pages sont lus dans `data/analyses.json` : relancer `analyser.py` suffit à les mettre à jour.
+Les phrases et les verdicts, eux, sont écrits à la main dans les pages : à relire si les résultats changent.
 
-`python3 -W ignore scripts/analyser.py` relit `data/resume.json` et écrit :
-- `analyses.md` : le compte rendu, hypothèse par hypothèse (variables, test choisi, condition vérifiée,
-  résultat, taille d'effet, limites) ;
-- `data/analyses.json` : les mêmes chiffres, bruts.
+## Nos choix pour les tests
 
-Hypothèses testées : H1 le retail paie moins que la direction commerciale, à niveau égal (test t de Welch,
-puis régression) ; H2 le salaire affiché est plus élevé en Île-de-France (Welch, régression) ; H3 l'anglais est
-plus demandé dans les offres grands comptes que magasin (khi-deux). En plus : ANOVA du salaire par métier,
-corrélation expérience × salaire, régression de log(salaire) sur groupe, région, niveau et source.
+- **Trois familles** : magasin (D1301, D1302), réseau et client (D1509, M1704, D1402), direction commerciale (M1707, H1102).
+- **Salaire** : milieu de la fourchette, ou le seul chiffre donné ; CDI hors temps partiel, de 15 000 à 200 000 € brut par an.
+- **France Travail seul** pour l'expérience, les débutants et l'anglais : les autres sites ne donnent pas le texte de l'annonce.
+- **Seuil** de 5 %, Levene puis Welch, Games-Howell après l'ANOVA, taille d'effet à côté de chaque p-value.
+- **Régression** : erreurs types groupées par employeur, parce qu'un même employeur publie plusieurs annonces.
 
-Règles : salaires = CDI non partiels, milieu de la fourchette, 15 000 à 200 000 € ; H3 et l'expérience sur les
-seules offres France Travail, car les autres sources n'ont pas de description. À relancer après chaque extraction.
+Corrections faites en décembre 2026 : les offres qui n'affichent qu'un seul chiffre de salaire sont comptées ; les annonces
+d'« agent commercial indépendant » ne sont plus des CDI ; les conducteurs de travaux et autres métiers sans rapport sont retirés.
 
 ## Offres de Welcome to the Jungle
 
@@ -70,7 +72,7 @@ d'une source à l'autre (même employeur, même intitulé, même département).
 `data/externes/adzuna.csv` contient les offres Adzuna relevées dans le navigateur (recherche par métier, filtre « 30 derniers jours »
 et salaire minimum, une page ou deux par recherche) : identifiant, métier ROME rattaché, intitulé, employeur, lieu (code INSEE), salaire tel qu'affiché.
 `resumer.py` les fusionne avec celles de France Travail et applique les mêmes règles. Adzuna n'affiche ni la date exacte ni le contrat sur la liste :
-la date est posée au milieu de la fenêtre (`date_approx`) et un contrat non lu est supposé CDI (`contrat_suppose`).
+la date est posée 15 jours avant le relevé (`date_approx`) et un contrat non lu est supposé CDI (`contrat_suppose`).
 Pour en ajouter, complétez le CSV puis relancez `scripts/resumer.py`.
 Relevé du 6 octobre 2026 pour le groupe retail : directeur et responsable de magasin (D1301), directeur régional,
 area manager et multi-sites (D1509), customer success manager et responsable relation ou service client (M1704),
@@ -118,82 +120,23 @@ CRM/ERP et langues.
 ## La chaîne
 
 ```
-API France Travail  →  scripts/extraire.py  →  data/brut/<mois>/<ROME>.jsonl   chaque version d'annonce, une seule fois
-                                            →  data/actives/<date>.csv         les offres actives du jour (rome, id)
-                                            →  data/serie.csv                  par jour et par métier : total, nouvelles, modifiées
-                       scripts/resumer.py   →  data/resume.json                ce que les pages affichent (+ data/geo/, cache des positions)
-                       index.html + 4 pages →  https://m1marketingventeiae.github.io/metier/
-                       .github/workflows/veille.yml : GitHub relance tout ça chaque lundi matin
+scripts/extraire.py     (à l'arrêt, faute de clés)  data/brut/ : chaque version d'annonce ; data/actives/ : les offres du jour
+data/externes/*.csv     HelloWork, Adzuna, Welcome to the Jungle, Indeed, relevés dans le navigateur
+scripts/resumer.py      nettoie, déduplique, place sur la carte
+scripts/temoin.py       même nettoyage sur les 23 métiers du marketing du dépôt du cours
+scripts/entreprises.py  SIREN, activité et taille de chaque employeur
+scripts/analyser.py     les tests
 ```
 
-- `scripts/extraire.py` — une recherche `codeROME` par métier, limitée aux annonces créées il y a moins de 62 jours. L'API plafonne à 1 150 offres par requête : quand une
-  fenêtre de dates en contient davantage, elle est coupée en deux (`chercher_tout`) jusqu'à tout récupérer. Une requête `codeROME` (token OAuth,
-  pagination 150 / 1 150, total lu dans `Content-Range`). Le **brut est
-  conservé intégralement** : une offre est écrite la première fois qu'on la
-  voit, et de nouveau si son contenu change (empreinte SHA-1 du JSON, hors
-  `dateActualisation`) — l'évolution d'une annonce est donc gardée, version
-  par version. Relancer le même jour n'écrit rien deux fois.
-- `scripts/resumer.py` — retravaille le brut des offres actives : salaires
-  (libellé texte → min/max annuels bruts), outils cités dans les descriptions
-  (grille à adapter), position (lat/lon de l'API, sinon centre de la commune
-  via geo.api.gouv.fr, sinon ville principale du département).
-- Cinq pages HTML statiques, un chantier par page, toutes servies telles quelles.
-  Chacune charge `data/resume.json` et recalcule ses graphiques Chart.js dans le
-  navigateur selon la sélection ; net mensuel estimé = brut × 0,78 / 12.
-  - `index.html` — les filtres, les chiffres-clés, la carte Leaflet (survol =
-    l'offre, clic = l'annonce sur France Travail), les départements, les
-    contrats, et les liens vers les quatre autres pages.
-  - `salaires.html` — ce que ça paie. `exigences.html` — ce qu'on vous demande.
-    `recruteurs.html` — qui recrute. `mouvement.html` — le marché bouge, et les
-    limites de ces chiffres (ancre `#limites`, liée depuis chaque pied de page).
-- `assets/commun.js` et `assets/commun.css` — ce que les cinq pages partagent :
-  chargement des données, panneau de filtres (mémorisé dans `localStorage`,
-  replié ailleurs que sur l'accueil), barre de navigation, utilitaires et
-  fabriques de graphiques. Une page ne contient que son HTML et son petit
-  script `rendre(offres, D)`.
+- `assets/site.css`, `assets/nav.js` : l'habillage commun. `assets/etude.js` : les chiffres et graphiques de l'étude.
+  `assets/commun.js`, `assets/commun.css` : les filtres et graphiques des pages d'exploration.
+- `assets/vendor/` : Chart.js, Leaflet et la police Barlow, copiés ici pour que le site ne dépende d'aucun autre serveur
+  (sauf le fond de carte).
 
-## Volume et limites GitHub
+## Relancer la collecte un jour
 
-Mesuré sur la version marketing (≈ 3 400 offres) : jour 1, 13 Mo de brut ; ensuite seulement le flux (nouvelles et modifiées),
-de l'ordre de 2 à 3 Mo par jour, soit ~1 Go par an. GitHub gratuit : dépôt
-1 Go recommandé, fichier ≤ 100 Mo, Pages 1 Go publié et 100 Go/mois de bande
-passante, Actions illimitées sur un dépôt public. Quand le brut dépassera
-quelques centaines de Mo, l'Action archivera chaque mois écoulé (compressé)
-dans les Releases du dépôt ou sur Hugging Face Datasets, et le dépôt ne
-gardera que les derniers mois.
-
-## Faire tourner chez soi
-
-Windows :
-
-```
-py -3.12 -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-copy .env.example .env        (puis remplir avec ses identifiants francetravail.io)
-.venv\Scripts\python.exe scripts\extraire.py --verifier
-.venv\Scripts\python.exe scripts\extraire.py
-.venv\Scripts\python.exe scripts\resumer.py
-.venv\Scripts\python.exe -m http.server 8125      (puis http://localhost:8125)
-```
-
-macOS / Linux :
-
-```
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-cp .env.example .env          (puis remplir avec ses identifiants francetravail.io)
-.venv/bin/python scripts/extraire.py --verifier
-.venv/bin/python scripts/extraire.py
-.venv/bin/python scripts/resumer.py
-.venv/bin/python -m http.server 8125           (puis http://localhost:8125)
-```
-
-## Faire tourner sans soi (GitHub)
-
-1. Dépôt **public** (GitHub Pages gratuit ne fonctionne que sur un dépôt public).
-2. Settings → Secrets and variables → Actions : `FT_CLIENT_ID` et `FT_CLIENT_SECRET`.
-3. Settings → Pages → Source « Deploy from a branch », branche `main`, dossier `/ (root)`.
-4. Actions → veille → Run workflow : le premier commit du bot arrive dans `data/`.
+Avec de nouvelles clés francetravail.io : les mettre dans Settings → Secrets → Actions (`FT_CLIENT_ID`, `FT_CLIENT_SECRET`),
+puis Actions → veille → Run workflow. Relancer ensuite les quatre scripts ci-dessus et relire les verdicts.
 
 ## Règles
 

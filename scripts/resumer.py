@@ -247,30 +247,40 @@ class Geocodeur:
         self.dossier.mkdir(parents=True, exist_ok=True)
         self.communes = self._lire("communes.json")
         self.departements = self._lire("departements.json")
+        self.noms = self._lire("noms.json")          # ville écrite en toutes lettres -> [département, [lat, lon]]
         self.appels = 0
+        self.hors_ligne = False                      # au premier échec réseau, on s'en tient au cache
 
     def _lire(self, nom):
         f = self.dossier / nom
         return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
 
     def _get(self, url):
+        if self.hors_ligne:
+            return None
         self.appels += 1
         time.sleep(0.05)
         try:
             r = requests.get(url, timeout=15)
             return r.json() if r.status_code == 200 else None
         except requests.RequestException:
+            self.hors_ligne = True
+            print("geo.api.gouv.fr injoignable : positions prises dans le cache data/geo/ seulement.")
             return None
 
     def commune(self, code):
         if code not in self.communes:
             d = self._get(f"{GEO}/communes/{code}?fields=centre")
+            if self.hors_ligne:
+                return None                          # ne pas mémoriser un échec réseau
             self.communes[code] = d["centre"]["coordinates"][::-1] if d and d.get("centre") else None
         return self.communes[code]
 
     def departement(self, code):
         if code not in self.departements:
             d = self._get(f"{GEO}/communes?codeDepartement={code}&fields=centre&boost=population&limit=1")
+            if self.hors_ligne:
+                return None
             self.departements[code] = d[0]["centre"]["coordinates"][::-1] if d else None
         return self.departements[code]
 
@@ -292,6 +302,7 @@ class Geocodeur:
     def sauver(self):
         (self.dossier / "communes.json").write_text(json.dumps(self.communes), encoding="utf-8")
         (self.dossier / "departements.json").write_text(json.dumps(self.departements), encoding="utf-8")
+        (self.dossier / "noms.json").write_text(json.dumps(self.noms, ensure_ascii=False), encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------
@@ -310,6 +321,22 @@ ECOLES_NOM = re.compile(
     re.IGNORECASE)
 ECOLES_SECTEUR = re.compile(r"enseignement|formation continue|formation profession|écoles? de|autres enseignements",
                             re.IGNORECASE)
+
+
+# Annonces hors sujet : des métiers du chantier, de l'atelier ou de la cuisine que France Travail (ou l'employeur)
+# range par erreur sous un code commercial. Repérées en lisant les intitulés un par un ; liste volontairement courte.
+HORS_SUJET = re.compile(
+    r"conducteur de travaux|chef de chantier|[ée]lectricien|[ée]lectrotechnicien|[ée]lectrom[ée]canicien|\btuyauteur\b|"
+    r"m[ée]treur|\bdeviseur|\bchiffreur|\btechnicien\b|qualiticien|assistante? qualit[ée]|chef de cuisine|responsable bar\b|"
+    r"magasinier|\beaje\b|tech lead|chef [ée]quipe de production|transport et logistique",
+    re.IGNORECASE)
+# « Directeur commercial indépendant » : affiché en CDI par le site d'annonces, mais ce n'est pas un salarié.
+INDEPENDANT = re.compile(r"\bind[ée]pendante?\b|\bfreelance\b|\bagent commercial\b|\bmandataire\b", re.IGNORECASE)
+
+
+def est_hors_sujet(intitule):
+    """« Technicien d'affaires » ou « Chargé d'affaires / deviseur » restent : le poste est bien commercial."""
+    return bool(HORS_SUJET.search(intitule)) and not re.search(r"affaire|commercial", intitule, re.IGNORECASE)
 
 
 def est_ecole(entreprise, secteur):
@@ -357,6 +384,7 @@ def nettoyer(offres, jour):
         ("Moins de 2 mois", "plus de 2 mois", recente),
         ("Avec un nom d'employeur", "sans nom d'entreprise", lambda o: not EXIGER_ENTREPRISE or bool(o["entreprise"])),
         ("Hors écoles et organismes de formation", "école ou organisme de formation", lambda o: not est_ecole(o["entreprise"], o["secteur"])),
+        ("Hors métiers sans rapport", "métier hors sujet", lambda o: not est_hors_sujet(o["intitule"] or "")),
         ("Avec un salaire lisible", "sans salaire", lambda o: not EXIGER_SALAIRE or o["smin"] is not None),
         ("CDI, CDD, intérim, alternance ou freelance", "contrat hors CDI/CDD/intérim/alternance/freelance", lambda o: bool(o["famille"])),
     ]
@@ -405,10 +433,12 @@ def salaire_adzuna(lib):
 
 def commune_par_nom(geo, nom):
     """Département et centre d'une commune retrouvée par son nom (la plus peuplée) ; (None, None) si inconnue."""
-    d = geo._get(f"{GEO}/communes?nom={requests.utils.quote(nom)}&fields=centre,codeDepartement&boost=population&limit=1")
-    if d and d[0].get("centre"):
-        return d[0].get("codeDepartement"), d[0]["centre"]["coordinates"][::-1]
-    return None, None
+    if nom not in geo.noms:
+        d = geo._get(f"{GEO}/communes?nom={requests.utils.quote(nom)}&fields=centre,codeDepartement&boost=population&limit=1")
+        if geo.hors_ligne:
+            return None, None
+        geo.noms[nom] = [d[0].get("codeDepartement"), d[0]["centre"]["coordinates"][::-1]] if d and d[0].get("centre") else [None, None]
+    return tuple(geo.noms[nom])
 
 
 # Les sources relevées à la main : fichier de data/externes/ -> (nom affiché, préfixe d'identifiant, adresse de l'offre).
@@ -422,7 +452,7 @@ FICHIERS_EXTERNES = {"adzuna.csv": "Adzuna", "wttj.csv": "Welcome to the Jungle"
                      "indeed.csv": "Indeed", "hellowork.csv": "HelloWork"}
 
 
-def offre_externe(r, source, geo, jour, approx):
+def offre_externe(r, source, geo, approx=None):
     """Une ligne d'un CSV de data/externes/ -> une offre au format de France Travail."""
     smin, smax = salaire_adzuna(r["salaire"])
     m = re.search(r"\b(\d{2}[0-9AB]\d{2})\b", r["lieu"] or "")
@@ -433,6 +463,9 @@ def offre_externe(r, source, geo, jour, approx):
         dep = dep or ""
     contrat = (r["contrat"] or "").upper()
     famille = {"CDD": "cdd", "INTÉRIM": "mis", "INTERIM": "mis", "ALTERNANCE": "alt", "FREELANCE": "indep"}.get(contrat, "cdi")
+    if INDEPENDANT.search(r["intitule"] or ""):
+        famille = "indep"
+    approx = approx or (date.fromisoformat(r["recupere_le"]) - timedelta(days=15)).isoformat()
     exact = bool(r.get("date"))
     prefixe, base = SOURCES_EXTERNES[source]
     url = r["id"] if r["id"].startswith("http") else base.format(r["id"])
@@ -452,19 +485,18 @@ def offre_externe(r, source, geo, jour, approx):
     }
 
 
-def lire_externes(geo, jour):
+def lire_externes(geo):
     """Les offres relevées à la main dans le navigateur (data/externes/*.csv), au même format que celles de France Travail.
 
     Adzuna et Indeed ne donnent pas la date précise sur la page de résultats (seulement « moins de 30 jours ») et Adzuna
-    pas le contrat : la date est posée au milieu de la fenêtre (jour - 15) et un contrat non lu est supposé CDI ; les deux
+    pas le contrat : la date est posée au milieu de la fenêtre (jour du relevé - 15, pour que l'offre vieillisse) et un contrat non lu est supposé CDI ; les deux
     sont signalés par `date_approx` et `contrat_suppose`. Welcome to the Jungle et HelloWork donnent la date, le contrat et le salaire."""
     offres = []
-    approx = (date.fromisoformat(jour) - timedelta(days=15)).isoformat()
     for nom, source in FICHIERS_EXTERNES.items():
         fichier = RACINE / "data" / "externes" / nom
         if fichier.exists():
             with fichier.open(encoding="utf-8") as f:
-                offres += [offre_externe(r, source, geo, jour, approx) for r in csv.DictReader(f)]
+                offres += [offre_externe(r, source, geo) for r in csv.DictReader(f)]
     return offres
 
 
@@ -592,9 +624,12 @@ def main():
             "temps": temps_travail(o),
             "postes": int(o.get("nombrePostes") or 1),
         })
-    offres += lire_externes(geo, jour)
+    offres += lire_externes(geo)
     geo.sauver()
     desordre = diagnostic(offres, jour)
+    # Part des offres France Travail qui affichent un salaire, par métier (avant de retirer celles qui n'en ont pas).
+    affichage = {c: [sum(1 for o in offres if o["source"] == "France Travail" and o["rome"] == c and not est_hors_sujet(o["intitule"] or "")
+                         and (not avec or o["smin"] is not None)) for avec in (False, True)] for c in METIERS}
     offres, retires, trace = nettoyer(offres, jour)
 
     # Série : par jour et par métier
@@ -617,6 +652,7 @@ def main():
         "retires": retires,
         "trace": trace,
         "desordre": desordre,
+        "affichage": affichage,
         "niveaux": NIVEAUX_LIBELLES,
         "formations": FORMATIONS,
         "versions_conservees": nb_versions,

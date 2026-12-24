@@ -1,368 +1,260 @@
-r"""Tests des hypothèses du dossier, sur les offres de data/resume.json.
+r"""Les tests du dossier : que gagne-t-on à quitter le magasin ?
 
 Usage : python3 -W ignore scripts/analyser.py
-Écrit data/analyses.json (les chiffres) et analyses.md (le compte rendu, à reprendre dans le dossier).
+Lit data/resume.json, data/temoin.json et, s'il existe, data/entreprises.json.
+Écrit data/analyses.json : tous les chiffres des pages « Tests », « Situer une offre » et « Recommandations ».
 
-Questions testées :
-  H1  Le retail paie-t-il moins que la direction commerciale, à niveau de poste égal ?
-  H2  Le salaire affiché est-il plus élevé en Île-de-France ?
-  H3  L'anglais est-il plus demandé dans les offres grands comptes que dans les offres magasin ?
-  + ANOVA salaire × métier, corrélation expérience × salaire, régression qui réunit tout.
-
-Chaque test : sa condition vérifiée, son résultat, sa taille d'effet, et ce qu'il ne permet pas de conclure.
+Conventions du cours (data.iae-mod.fr, CM 2) : seuil de 5 %, variances vérifiées par Levene puis Welch, taille d'effet
+à côté de chaque p-value, comparaisons post hoc seulement si l'ANOVA est significative, puissance visée 80 %.
 """
 import json
 import math
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy import stats
 import statsmodels.formula.api as smf
+from scipy import stats
+from statsmodels.stats.outliers_influence import variance_inflation_factor
+from statsmodels.stats.power import TTestIndPower
 
 RACINE = Path(__file__).resolve().parent.parent
 IDF = {"75", "77", "78", "91", "92", "93", "94", "95"}
-MAGASIN = {"D1301", "D1302"}          # magasin de détail, boutique
-GRANDS_COMPTES = {"D1402"}
-SAL_MIN, SAL_MAX = 15_000, 200_000    # hors de cette plage : temps partiel non signalé ou erreur de saisie
-SEUIL = 0.05
+# Trois familles : le groupe « retail » du site est coupé en deux, car le magasin et le siège ne sont pas le même travail.
+FAMILLE = {"D1301": "Magasin", "D1302": "Magasin",
+           "D1509": "Réseau et client", "M1704": "Réseau et client", "D1402": "Réseau et client",
+           "M1707": "Direction commerciale", "H1102": "Direction commerciale"}
+ORDRE = ["Magasin", "Réseau et client", "Direction commerciale"]
+SAL_MIN, SAL_MAX = 15_000, 200_000
+NIVEAUX = ["charge", "assistant", "responsable", "directeur", "autre"]      # le premier est la référence
 
 
 def r(x, n=3):
-    return None if x is None or (isinstance(x, float) and math.isnan(x)) else round(float(x), n)
+    x = float(x)
+    return None if math.isnan(x) or math.isinf(x) else round(x, n)
 
 
-def p_txt(p):
-    return "p < 0,001" if p < 0.001 else f"p = {p:.3f}".replace(".", ",")
+def salaires(df):
+    """CDI salariés, sans temps partiel déclaré ; salaire = milieu de la fourchette, ou le seul chiffre donné."""
+    df = df.copy()
+    df["sal"] = (df["smin"] + df["smax"].fillna(df["smin"])) / 2
+    base = df[(df["famille"] == "cdi") & (df["temps"] != "partiel") & df["sal"].notna()]
+    return base[base["sal"].between(SAL_MIN, SAL_MAX)].copy(), len(base)
 
 
-def nb(x, d=0):
-    s = f"{x:,.{d}f}".replace(",", " ").replace(".", ",")
-    return s
+def resume(x):
+    q1, med, q3 = np.percentile(x, [25, 50, 75])
+    return {"n": len(x), "moyenne": r(x.mean(), 0), "mediane": r(med, 0), "q1": r(q1, 0), "q3": r(q3, 0),
+            "ecart_type": r(x.std(ddof=1), 0), "asymetrie": r(stats.skew(x), 2), "aplatissement": r(stats.kurtosis(x), 2)}
 
 
-def charger():
-    d = json.loads((RACINE / "data" / "resume.json").read_text(encoding="utf-8"))
-    groupes = {m["code"]: m["groupe"] for m in d["metiers"]}
-    libelles = {m["code"]: m["libelle"] for m in d["metiers"]}
-    df = pd.DataFrame(d["offres"])
-    df["groupe"] = df["rome"].map(groupes)
-    df["retail"] = (df["groupe"] == "Retail & expérience client").astype(int)
-    df["idf"] = df["dep"].isin(IDF).astype(int)
-    df.loc[df["dep"].isna() | (df["dep"] == ""), "idf"] = np.nan
-    df["anglais"] = df["outils"].apply(lambda o: int("Anglais" in o))
-    df["salaire"] = (df["smin"] + df["smax"]) / 2
-    return d["date"], df, libelles
+def d_cohen(a, b):
+    s = math.sqrt(((len(a) - 1) * a.var(ddof=1) + (len(b) - 1) * b.var(ddof=1)) / (len(a) + len(b) - 2))
+    return (a.mean() - b.mean()) / s
 
 
-def echantillon_salaires(df):
-    """CDI, temps non partiel, salaire présent et plausible : la base de tous les tests de salaire."""
-    base = df[(df["famille"] == "cdi") & (df["temps"] != "partiel") & df["salaire"].notna()]
-    hors = base[(base["salaire"] < SAL_MIN) | (base["salaire"] > SAL_MAX)]
-    s = base[(base["salaire"] >= SAL_MIN) & (base["salaire"] <= SAL_MAX)].copy()
-    s["log_sal"] = np.log(s["salaire"])
-    return s, len(df), len(base), len(hors)
-
-
-def cohen_d(a, b):
-    na, nb_ = len(a), len(b)
-    sp = math.sqrt(((na - 1) * a.var(ddof=1) + (nb_ - 1) * b.var(ddof=1)) / (na + nb_ - 2))
-    return (a.mean() - b.mean()) / sp
-
-
-def deux_groupes(a, b, nom_a, nom_b):
-    """Comparaison de deux moyennes : Levene pour la condition, Welch pour le test, Mann-Whitney en contrôle."""
-    lev = stats.levene(a, b)
+def welch(a, b):
     t = stats.ttest_ind(a, b, equal_var=False)
-    mw = stats.mannwhitneyu(a, b, alternative="two-sided")
-    return {
-        "groupes": [nom_a, nom_b],
-        "n": [int(len(a)), int(len(b))],
-        "moyenne": [r(a.mean(), 0), r(b.mean(), 0)],
-        "mediane": [r(a.median(), 0), r(b.median(), 0)],
-        "ecart_type": [r(a.std(), 0), r(b.std(), 0)],
-        "asymetrie": [r(stats.skew(a), 2), r(stats.skew(b), 2)],
-        "levene_p": r(lev.pvalue, 4),
-        "welch_t": r(t.statistic, 2), "welch_p": float(t.pvalue),
-        "mann_whitney_p": float(mw.pvalue),
-        "cohen_d": r(cohen_d(a, b), 2),
-        "ecart_moyennes": r(a.mean() - b.mean(), 0),
-    }
+    ic = t.confidence_interval(0.95)
+    return {"a": resume(a), "b": resume(b), "ecart": r(a.mean() - b.mean(), 0), "ic": [r(ic.low, 0), r(ic.high, 0)],
+            "t": r(t.statistic, 2), "ddl": r(t.df, 0), "p": float(t.pvalue), "d": r(d_cohen(a, b), 2),
+            "levene_p": float(stats.levene(a, b).pvalue), "mann_whitney_p": float(stats.mannwhitneyu(a, b).pvalue),
+            "d_detectable": r(TTestIndPower().solve_power(None, len(a), 0.05, 0.8, ratio=len(b) / len(a)), 2)}
 
 
-def taille_d(d):
-    d = abs(d)
-    return "négligeable" if d < 0.2 else "petit" if d < 0.5 else "moyen" if d < 0.8 else "grand"
-
-
-def taille_v(v, ddl=1):
-    # seuils de Cohen pour le V de Cramér, à ddl = 1
-    return "négligeable" if v < 0.1 else "petit" if v < 0.3 else "moyen" if v < 0.5 else "grand"
-
-
-def h3_anglais(df):
-    # Seules les offres France Travail ont une description : ailleurs, l'anglais n'est jamais repérable.
-    df = df[df["source"] == "France Travail"]
-    sous = df[df["rome"].isin(MAGASIN | GRANDS_COMPTES)].copy()
-    sous["type"] = np.where(sous["rome"].isin(GRANDS_COMPTES), "Grands comptes (D1402)", "Magasin (D1301, D1302)")
-    tab = pd.crosstab(sous["type"], sous["anglais"])
-    chi2, p, ddl, attendus = stats.chi2_contingency(tab, correction=False)
-    v = math.sqrt(chi2 / (tab.values.sum() * (min(tab.shape) - 1)))
-    parts = (sous.groupby("type")["anglais"].mean() * 100).round(1).to_dict()
-    # sur les 7 métiers, pour situer
-    tab7 = pd.crosstab(df["rome"], df["anglais"])
-    chi7, p7, ddl7, att7 = stats.chi2_contingency(tab7)
-    v7 = math.sqrt(chi7 / (tab7.values.sum() * (min(tab7.shape) - 1)))
-    parts7 = (df.groupby("rome")["anglais"].mean() * 100).round(1).sort_values(ascending=False).to_dict()
-    return {
-        "tableau": {k: {str(c): int(n) for c, n in v_.items()} for k, v_ in tab.T.to_dict().items()},
-        "part_anglais_pct": parts,
-        "attendu_min": r(attendus.min(), 1),
-        "chi2": r(chi2, 2), "ddl": int(ddl), "p": float(p), "v_cramer": r(v, 3),
-        "odds_ratio": r((tab.iloc[0, 1] * tab.iloc[1, 0]) / (tab.iloc[0, 0] * tab.iloc[1, 1]), 2),
-        "sept_metiers": {"chi2": r(chi7, 2), "ddl": int(ddl7), "p": float(p7), "v_cramer": r(v7, 3),
-                         "attendu_min": r(att7.min(), 1), "part_anglais_pct": parts7},
-    }
-
-
-def anova_metiers(s):
-    grp = [g["salaire"].values for _, g in s.groupby("rome")]
-    lev = stats.levene(*grp)
-    f = stats.f_oneway(*grp)
-    kw = stats.kruskal(*grp)
-    # eta² : part de la variance des salaires expliquée par le métier
-    moy = s["salaire"].mean()
-    sce = sum(len(g) * (g.mean() - moy) ** 2 for g in grp)
-    sct = ((s["salaire"] - moy) ** 2).sum()
-    # ANOVA de Welch (variances inégales)
-    k = len(grp); n = np.array([len(g) for g in grp]); m = np.array([g.mean() for g in grp])
-    w = n / np.array([g.var(ddof=1) for g in grp]); mw = (w * m).sum() / w.sum()
-    a = (w * (m - mw) ** 2).sum() / (k - 1)
+def anova(groupes):
+    """groupes : {nom: valeurs}. ANOVA classique, ANOVA de Welch, êta², puis Games-Howell pour chaque paire."""
+    noms, g = list(groupes), [np.asarray(v, float) for v in groupes.values()]
+    n, m, v = (np.array([f(x) for x in g]) for f in (len, np.mean, lambda x: x.var(ddof=1)))
+    k, tout = len(g), np.concatenate(g)
+    f = stats.f_oneway(*g)
+    eta2 = (n * (m - tout.mean()) ** 2).sum() / ((tout - tout.mean()) ** 2).sum()
+    w = n / v
+    mw = (w * m).sum() / w.sum()
     lam = ((1 - w / w.sum()) ** 2 / (n - 1)).sum()
-    fw = a / (1 + 2 * (k - 2) / (k ** 2 - 1) * lam)
+    fw = ((w * (m - mw) ** 2).sum() / (k - 1)) / (1 + 2 * (k - 2) / (k ** 2 - 1) * lam)
     ddl2 = (k ** 2 - 1) / (3 * lam)
-    pw = stats.f.sf(fw, k - 1, ddl2)
-    par = s.groupby("rome")["salaire"].agg(["count", "mean", "median"]).sort_values("median", ascending=False)
-    return {
-        "levene_p": float(lev.pvalue),
-        "f": r(f.statistic, 2), "p": float(f.pvalue),
-        "welch_f": r(fw, 2), "welch_ddl": [k - 1, r(ddl2, 1)], "welch_p": float(pw),
-        "kruskal_p": float(kw.pvalue),
-        "eta2": r(sce / sct, 3),
-        "par_metier": {c: {"n": int(x["count"]), "moyenne": r(x["mean"], 0), "mediane": r(x["median"], 0)}
-                       for c, x in par.iterrows()},
-    }
+    paires = []
+    for i, j in combinations(range(k), 2):
+        se2 = v[i] / n[i] + v[j] / n[j]
+        ddl = se2 ** 2 / ((v[i] / n[i]) ** 2 / (n[i] - 1) + (v[j] / n[j]) ** 2 / (n[j] - 1))
+        q = abs(m[i] - m[j]) / math.sqrt(se2 / 2)
+        marge = stats.studentized_range.ppf(0.95, k, ddl) * math.sqrt(se2 / 2)
+        e = m[j] - m[i]
+        paires.append({"a": noms[i], "b": noms[j], "ecart": r(e, 0), "ic": [r(e - marge, 0), r(e + marge, 0)],
+                       "p": float(stats.studentized_range.sf(q, k, ddl)), "d": r(d_cohen(g[j], g[i]), 2)})
+    return {"groupes": {a: resume(b) for a, b in zip(noms, g)}, "f": r(f.statistic, 1), "ddl": [k - 1, int(n.sum() - k)],
+            "p": float(f.pvalue), "eta2": r(eta2, 3), "levene_p": float(stats.levene(*g).pvalue),
+            "welch_f": r(fw, 1), "welch_ddl2": r(ddl2, 0), "welch_p": float(stats.f.sf(fw, k - 1, ddl2)),
+            "kruskal_p": float(stats.kruskal(*g).pvalue), "paires": paires}
 
 
-def correlation_experience(s):
-    e = s[s["exp_ans"].notna()]          # en pratique : France Travail seul, la seule source qui donne l'expérience
-    sp = stats.spearmanr(e["exp_ans"], e["salaire"])
-    pe = stats.pearsonr(e["exp_ans"], e["log_sal"])
-    return {"n": int(len(e)), "spearman_rho": r(sp.statistic, 3), "spearman_p": float(sp.pvalue),
-            "pearson_r_log": r(pe.statistic, 3), "pearson_p": float(pe.pvalue),
-            "manquants": int(s["exp_ans"].isna().sum())}
+def chi2(df, ligne, oui, ordre):
+    """Tableau ligne × oui/non : effectifs observés et théoriques, chi² sans correction, V de Cramer."""
+    tab = np.array([[int(df.loc[df[ligne] == x, oui].sum()), int((~df.loc[df[ligne] == x, oui]).sum())] for x in ordre])
+    c, p, ddl, att = stats.chi2_contingency(tab, correction=False)
+    paires = []
+    for i, j in combinations(range(len(ordre)), 2):
+        c2, p2, *_ = stats.chi2_contingency(tab[[i, j]], correction=False)
+        paires.append({"a": ordre[i], "b": ordre[j], "chi2": r(c2, 1), "p_bonferroni": min(1.0, float(p2) * len(ordre) * (len(ordre) - 1) / 2)})
+    return {"ordre": ordre, "observe": tab.tolist(), "theorique": np.round(att, 1).tolist(),
+            "contributions": np.round((tab - att) ** 2 / att, 1).tolist(), "part": [r(100 * a / (a + b), 1) for a, b in tab],
+            "chi2": r(c, 1), "ddl": int(ddl), "p": float(p), "v": r(math.sqrt(c / tab.sum() / (min(tab.shape) - 1)), 2),
+            "n": int(tab.sum()), "attendu_min": r(att.min(), 1), "paires": paires}
 
 
-def regression(s):
-    """log(salaire) ~ retail + IDF + niveau + source : chaque coefficient se lit « toutes choses égales par ailleurs »."""
-    x = s[s["idf"].notna()].copy()
-    x["niveau"] = pd.Categorical(x["niveau"], categories=["responsable", "assistant", "charge", "directeur", "autre"])
-    x["source"] = pd.Categorical(x["source"], categories=["France Travail", "HelloWork", "Adzuna", "Indeed",
-                                                           "Welcome to the Jungle"])
-    m = smf.ols("log_sal ~ retail + idf + C(niveau) + C(source)", data=x).fit(cov_type="HC3")
-    coefs = {}
-    for nom in m.params.index:
-        b = m.params[nom]
-        lo, hi = m.conf_int().loc[nom]
-        coefs[nom] = {"b": r(b, 4), "effet_pct": r((math.exp(b) - 1) * 100, 1),
-                      "ic95_pct": [r((math.exp(lo) - 1) * 100, 1), r((math.exp(hi) - 1) * 100, 1)],
-                      "p": float(m.pvalues[nom])}
-    # le même modèle restreint à France Travail : la source la plus complète et la plus homogène
-    ft = x[x["source"] == "France Travail"]
-    m_ft = smf.ols("log_sal ~ retail + idf + C(niveau)", data=ft).fit(cov_type="HC3")
-    ctrl = {k: {"effet_pct": r((math.exp(m_ft.params[k]) - 1) * 100, 1), "p": float(m_ft.pvalues[k])}
-            for k in ("retail", "idf")}
-    # avec l'expérience, sur les offres qui la donnent
-    e = x[x["exp_ans"].notna() & (x["source"] == "France Travail")]
-    m_e = smf.ols("log_sal ~ retail + idf + C(niveau) + exp_ans", data=e).fit(cov_type="HC3")
-    ctrl_e = {k: {"effet_pct": r((math.exp(m_e.params[k]) - 1) * 100, 1), "p": float(m_e.pvalues[k])}
-              for k in ("retail", "idf", "exp_ans")}
-    return {"n": int(m.nobs), "r2": r(m.rsquared, 3), "r2_ajuste": r(m.rsquared_adj, 3),
-            "f_p": float(m.f_pvalue), "coefficients": coefs,
-            "controle_france_travail": {"n": int(m_ft.nobs), "r2": r(m_ft.rsquared, 3), **ctrl},
-            "controle_experience": {"n": int(m_e.nobs), "r2": r(m_e.rsquared, 3), **ctrl_e}}
+def modele(df, formule, noms):
+    """Moindres carrés ordinaires ; erreurs types groupées par employeur, car un même employeur publie plusieurs annonces."""
+    grappes = pd.factorize(df["entreprise"].str.lower())[0]
+    m = smf.ols(formule, data=df).fit(cov_type="cluster", cov_kwds={"groups": grappes})
+    ic = m.conf_int()
+    x = m.model.exog
+    vif = {n: r(variance_inflation_factor(x, i), 2) for i, n in enumerate(m.model.exog_names) if n != "Intercept"}
+    return m, {"n": int(m.nobs), "employeurs": int(grappes.max() + 1), "r2": r(m.rsquared, 3),
+               "coefs": {noms.get(k, k): {"b": r(m.params[k], 4 if abs(m.params[k]) < 5 else 0), "ic": [r(ic.loc[k, 0], 4 if abs(m.params[k]) < 5 else 0), r(ic.loc[k, 1], 4 if abs(m.params[k]) < 5 else 0)],
+                                             "p": float(m.pvalues[k]), "vif": vif.get(k)} for k in m.params.index}}
 
 
-def h1_par_niveau(s):
-    out = {}
-    for niv in ["charge", "responsable", "directeur"]:
-        g = s[s["niveau"] == niv]
-        a, b = g[g["retail"] == 1]["salaire"], g[g["retail"] == 0]["salaire"]
-        if len(a) >= 20 and len(b) >= 20:
-            t = stats.ttest_ind(a, b, equal_var=False)
-            out[niv] = {"n": [int(len(a)), int(len(b))], "mediane": [r(a.median(), 0), r(b.median(), 0)],
-                        "moyenne": [r(a.mean(), 0), r(b.mean(), 0)], "welch_p": float(t.pvalue),
-                        "cohen_d": r(cohen_d(a, b), 2)}
-    return out
+NOMS = {"Intercept": "constante", "magasin": "Magasin", "reseau": "Réseau et client", "idf": "Île-de-France",
+        "exp_ans": "Année d'expérience", "anglais": "Anglais cité",
+        **{f"n_{x}": x for x in NIVEAUX}}
 
 
-def verdict(p):
-    return "rejetée" if p < SEUIL else "non rejetée"
+def indicatrices(df):
+    df["magasin"] = (df["fam"] == "Magasin").astype(int)
+    df["reseau"] = (df["fam"] == "Réseau et client").astype(int)
+    df["idf"] = df["dep"].isin(IDF).astype(int)
+    for x in NIVEAUX[1:]:
+        df[f"n_{x}"] = (df["niveau"] == x).astype(int)
+    return df
 
 
-def rediger(date, base, res):
-    e, h1, h2, h3, an, co, rg = (res[k] for k in ("echantillon", "h1", "h2", "h3", "anova", "correlation", "regression"))
-    c = rg["coefficients"]
-    L = []
-    w = L.append
-    w(f"# Analyses : les hypothèses du dossier\n")
-    w(f"Données : `data/resume.json`, extraction du **{date}**, {nb(base)} offres retenues après nettoyage. "
-      f"Produit par `scripts/analyser.py` ; les chiffres bruts sont dans `data/analyses.json`. "
-      f"Seuil de signification : 5 %.\n")
-    w("## L'échantillon des tests de salaire\n")
-    w(f"- On garde les **CDI** à temps plein ou non précisé : {nb(e['cdi_temps_plein'])} offres sur {nb(e['total'])}. "
-      "Mélanger CDI, CDD, intérim et alternance comparerait des contrats, pas des métiers.")
-    w(f"- Le salaire est le **milieu de la fourchette affichée**, en brut annuel. "
-      f"{e['hors_plage']} offres hors de {nb(SAL_MIN)}–{nb(SAL_MAX)} € sont écartées "
-      "(temps partiel non signalé ou erreur de saisie).")
-    w(f"- Reste **{nb(e['n'])} offres**. La distribution des salaires est asymétrique à droite "
-      f"(asymétrie {str(e['asymetrie']).replace('.', ',')}) : on teste aussi sur les rangs (Mann-Whitney, Kruskal-Wallis), "
-      "et la régression se fait sur le logarithme du salaire.\n")
+# Des plateformes de recrutement ont une autre activité officielle (portail internet…) : leur nom les trahit.
+INTERMEDIAIRE = r"recrut|int[eé]rim|staffing|emploi|gojob|\brh\b"
+TAILLES = {"PME": "PME", "ETI": "Taille intermédiaire", "GE": "Grande entreprise"}
 
-    w("## H1 : le retail paie moins que la direction commerciale\n")
-    w("- **Variables** : salaire (quantitative), groupe de métiers (qualitative à 2 modalités) → **test t de Welch**.")
-    w(f"- **Condition** : variances égales ? Levene {p_txt(h1['levene_p'])} → "
-      f"{'variances différentes, d’où Welch plutôt que Student' if h1['levene_p'] < SEUIL else 'pas de différence de variance détectée ; Welch reste valable'}. "
-      f"Normalité : effectifs de {nb(h1['n'][0])} et {nb(h1['n'][1])}, la moyenne est approximativement normale (théorème central limite).")
-    w(f"- **Résultat** : retail {nb(h1['moyenne'][0])} € en moyenne (médiane {nb(h1['mediane'][0])} €), "
-      f"direction commerciale {nb(h1['moyenne'][1])} € (médiane {nb(h1['mediane'][1])} €). "
-      f"Écart {nb(h1['ecart_moyennes'])} €, t = {str(h1['welch_t']).replace('.', ',')}, {p_txt(h1['welch_p'])} ; "
-      f"Mann-Whitney {p_txt(h1['mann_whitney_p'])}.")
-    w(f"- **Taille d'effet** : d de Cohen = {str(h1['cohen_d']).replace('.', ',')}, effet **{taille_d(h1['cohen_d'])}**.")
-    w("- **À niveau de poste égal** (Welch dans chaque niveau) :\n")
-    w("| Niveau | n retail / commercial | Médiane retail | Médiane commercial | p | d |")
-    w("|---|---|---|---|---|---|")
-    for niv, x in res["h1_par_niveau"].items():
-        w(f"| {niv} | {x['n'][0]} / {x['n'][1]} | {nb(x['mediane'][0])} € | {nb(x['mediane'][1])} € | "
-          f"{p_txt(x['welch_p'])} | {str(x['cohen_d']).replace('.', ',')} |")
-    w("")
-    w(f"- **Toutes choses égales par ailleurs** (régression ci-dessous) : être dans le retail change le salaire de "
-      f"**{str(c['retail']['effet_pct']).replace('.', ',')} %** (IC 95 % : {str(c['retail']['ic95_pct'][0]).replace('.', ',')} à "
-      f"{str(c['retail']['ic95_pct'][1]).replace('.', ',')} %), {p_txt(c['retail']['p'])}.")
-    w(f"- **H0 (pas de différence)** : {verdict(h1['welch_p'])}.\n")
 
-    w("## H2 : le salaire affiché est plus élevé en Île-de-France\n")
-    w("- **Variables** : salaire (quantitative), Île-de-France oui/non (qualitative à 2 modalités) → **test t de Welch**. "
-      f"Offres sans département écartées.")
-    w(f"- **Condition** : Levene {p_txt(h2['levene_p'])}. Effectifs {nb(h2['n'][0])} et {nb(h2['n'][1])}.")
-    w(f"- **Résultat** : Île-de-France {nb(h2['moyenne'][0])} € (médiane {nb(h2['mediane'][0])} €), "
-      f"hors Île-de-France {nb(h2['moyenne'][1])} € (médiane {nb(h2['mediane'][1])} €). "
-      f"Écart {nb(h2['ecart_moyennes'])} €, t = {str(h2['welch_t']).replace('.', ',')}, {p_txt(h2['welch_p'])} ; "
-      f"Mann-Whitney {p_txt(h2['mann_whitney_p'])}.")
-    w(f"- **Taille d'effet** : d = {str(h2['cohen_d']).replace('.', ',')}, effet **{taille_d(h2['cohen_d'])}**.")
-    w(f"- **Toutes choses égales par ailleurs** : Île-de-France **{str(c['idf']['effet_pct']).replace('.', ',')} %** "
-      f"(IC 95 % : {str(c['idf']['ic95_pct'][0]).replace('.', ',')} à {str(c['idf']['ic95_pct'][1]).replace('.', ',')} %), {p_txt(c['idf']['p'])}.")
-    w(f"- **H0 (pas de différence)** : {verdict(h2['welch_p'])}.\n")
-
-    w("## H3 : l'anglais est plus demandé dans les offres grands comptes que dans les offres magasin\n")
-    w("- **Variables** : anglais cité oui/non, type de poste grands comptes / magasin : deux qualitatives → **khi-deux d'indépendance**.")
-    w("- **Offres France Travail seules** : les autres sources n'ont été relevées que par leur titre, sans description ; "
-      "l'anglais n'y est donc jamais repérable, et les garder ferait dépendre le résultat de la source.")
-    w(f"- **Condition** : effectif attendu minimal {str(h3['attendu_min']).replace('.', ',')} (≥ 5 requis) → "
-      f"{'respectée' if h3['attendu_min'] >= 5 else 'NON respectée : utiliser le test exact de Fisher'}.")
-    parts = h3["part_anglais_pct"]
-    w("- **Résultat** : l'anglais est cité dans " + " ; ".join(f"{str(v).replace('.', ',')} % des offres {k}" for k, v in parts.items())
-      + f". χ² = {str(h3['chi2']).replace('.', ',')}, ddl = {h3['ddl']}, {p_txt(h3['p'])}.")
-    w(f"- **Taille d'effet** : V de Cramér = {str(h3['v_cramer']).replace('.', ',')}, effet **{taille_v(h3['v_cramer'])}** ; "
-      f"rapport des chances (odds ratio) = {str(h3['odds_ratio']).replace('.', ',')}.")
-    s7 = h3["sept_metiers"]
-    w(f"- **Sur les 7 métiers** : χ² = {str(s7['chi2']).replace('.', ',')}, ddl = {s7['ddl']}, {p_txt(s7['p'])}, "
-      f"V = {str(s7['v_cramer']).replace('.', ',')}. Part d'offres citant l'anglais : "
-      + ", ".join(f"{k} {str(v).replace('.', ',')} %" for k, v in s7["part_anglais_pct"].items()) + ".")
-    w(f"- **H0 (indépendance)** : {verdict(h3['p'])}.")
-    w("- **Limite propre à H3** : « anglais » est repéré par mots-clés dans la description. Une offre peut l'exiger sans l'écrire, "
-      "ou l'écrire sans l'exiger.\n")
-
-    w("## ANOVA : le salaire selon les 7 métiers\n")
-    w(f"- **Condition** : Levene {p_txt(an['levene_p'])} → "
-      f"{'variances inégales : on lit l’ANOVA de Welch' if an['levene_p'] < SEUIL else 'variances homogènes'}.")
-    w(f"- **Résultat** : ANOVA classique F = {str(an['f']).replace('.', ',')}, {p_txt(an['p'])} ; "
-      f"ANOVA de Welch F = {str(an['welch_f']).replace('.', ',')}, {p_txt(an['welch_p'])} ; Kruskal-Wallis {p_txt(an['kruskal_p'])}.")
-    w(f"- **Taille d'effet** : η² = {str(an['eta2']).replace('.', ',')}, le métier explique "
-      f"{str(round(an['eta2'] * 100, 1)).replace('.', ',')} % de la variance des salaires.\n")
-    w("| Métier | n | Moyenne | Médiane |")
-    w("|---|---|---|---|")
-    for code, x in an["par_metier"].items():
-        w(f"| {code} {res['libelles'][code]} | {x['n']} | {nb(x['moyenne'])} € | {nb(x['mediane'])} € |")
-    w("")
-
-    w("## Corrélation : expérience demandée et salaire\n")
-    w(f"- {nb(co['n'])} offres donnent une durée d'expérience ({nb(co['manquants'])} ne la donnent pas). "
-      "Ce sont presque toutes des offres France Travail : les autres sources ne la donnent pas.")
-    w(f"- **Spearman** (sur les rangs, robuste à l'asymétrie) : ρ = {str(co['spearman_rho']).replace('.', ',')}, {p_txt(co['spearman_p'])}. "
-      f"Pearson sur log(salaire) : r = {str(co['pearson_r_log']).replace('.', ',')}, {p_txt(co['pearson_p'])}.")
-    w(f"- Le carré du coefficient de Pearson donne la part de variance commune : r² = {str(round(co['pearson_r_log'] ** 2, 3)).replace('.', ',')}.\n")
-
-    w("## Régression : tout réunir\n")
-    w(f"Modèle : log(salaire) ~ retail + Île-de-France + niveau de poste + source. "
-      f"Erreurs types robustes (HC3). n = {nb(rg['n'])}, R² = {str(rg['r2']).replace('.', ',')} "
-      f"(ajusté {str(rg['r2_ajuste']).replace('.', ',')}), test global {p_txt(rg['f_p'])}.\n")
-    w("Un coefficient b sur log(salaire) se lit : (e^b − 1) × 100 = variation du salaire en %, les autres variables fixées.\n")
-    w("| Variable | Effet sur le salaire | IC 95 % | p |")
-    w("|---|---|---|---|")
-    noms = {"Intercept": None, "retail": "Retail (vs direction commerciale)", "idf": "Île-de-France (vs reste)"}
-    for k, x in c.items():
-        if k == "Intercept":
-            continue
-        nom = noms.get(k) or k.replace("C(niveau)[T.", "Niveau ").replace("C(source)[T.", "Source ").rstrip("]")
-        w(f"| {nom} | {'+' if x['effet_pct'] > 0 else ''}{str(x['effet_pct']).replace('.', ',')} % | "
-          f"{str(x['ic95_pct'][0]).replace('.', ',')} à {str(x['ic95_pct'][1]).replace('.', ',')} % | {p_txt(x['p'])} |")
-    w("\nRéférences : niveau « responsable », source « France Travail ».\n")
-    ft, ex = rg["controle_france_travail"], rg["controle_experience"]
-    w("**Contrôles de robustesse** :")
-    w(f"- France Travail seul (n = {nb(ft['n'])}, R² = {str(ft['r2']).replace('.', ',')}) : retail "
-      f"{str(ft['retail']['effet_pct']).replace('.', ',')} % ({p_txt(ft['retail']['p'])}), Île-de-France "
-      f"{str(ft['idf']['effet_pct']).replace('.', ',')} % ({p_txt(ft['idf']['p'])}).")
-    w(f"- France Travail avec l'expérience demandée (n = {nb(ex['n'])}, R² = {str(ex['r2']).replace('.', ',')}) : retail "
-      f"{str(ex['retail']['effet_pct']).replace('.', ',')} % ({p_txt(ex['retail']['p'])}), Île-de-France "
-      f"{str(ex['idf']['effet_pct']).replace('.', ',')} % ({p_txt(ex['idf']['p'])}), chaque année d'expérience "
-      f"{str(ex['exp_ans']['effet_pct']).replace('.', ',')} % ({p_txt(ex['exp_ans']['p'])}).\n")
-
-    w("## Ce que ces tests ne permettent pas de conclure\n")
-    w("- **Salaire affiché, pas salaire payé.** Seules les offres qui affichent un salaire sont gardées. "
-      "Si les postes les mieux payés l'affichent moins souvent, les moyennes sont tirées vers le bas.")
-    w("- **Milieu de fourchette.** Une fourchette large (« 30 000 à 60 000 € ») compte comme 45 000 €.")
-    w("- **Pas de causalité.** Une différence entre groupes ne dit pas pourquoi : taille de l'entreprise, secteur ou "
-      "variable non mesurée peuvent l'expliquer.")
-    w("- **Échantillon non aléatoire.** France Travail plus des relevés partiels faits à la main "
-      "(HelloWork, Adzuna, Indeed, Welcome to the Jungle). Les résultats valent pour ces offres, pas pour tout le marché.")
-    w("- **Une seule date d'extraction.** À refaire sur l'extraction suivante pour voir si les résultats tiennent.")
-    w("- **Sources inégales.** À métier, niveau et région égaux, les offres HelloWork, Adzuna et Welcome to the Jungle "
-      "affichent des salaires nettement plus hauts que France Travail : ces sites ne publient pas les mêmes offres. "
-      "La régression contrôle la source, et chaque résultat est vérifié sur France Travail seul.")
-    w("- **Tests multiples.** Plusieurs tests au seuil de 5 % : un résultat juste sous le seuil est à lire avec prudence.")
-    return "\n".join(L) + "\n"
+def entreprises(df, s, base):
+    """NAF 78 (intérim, placement) et 70.22Z (conseil, où se rangent les cabinets de recrutement) : l'employeur affiché
+    n'est alors qu'un intermédiaire, sa taille ne dit rien du poste. On les compte, puis on les écarte de l'ANOVA."""
+    def joindre(x):
+        e = x["entreprise"].str.strip().map(lambda n: base.get(n) or {})
+        x = x.assign(naf=e.map(lambda v: v.get("naf") or ""), taille=e.map(lambda v: TAILLES.get(v.get("categorie"))))
+        nom = x["entreprise"].str.contains(INTERMEDIAIRE, case=False, regex=True)
+        return x.assign(intermediaire=x["naf"].str.startswith("78") | (x["naf"] == "70.22Z") | nom)
+    tout, sal = joindre(df[df["famille"] != "indep"]), joindre(s)
+    trouvees = tout[tout["naf"] != ""]
+    direct = sal[sal["taille"].notna() & ~sal["intermediaire"]]
+    g = {n: direct.loc[direct["taille"] == n, "sal"].to_numpy() for n in TAILLES.values()}
+    m = modele(direct.assign(ge=(direct["taille"] == "Grande entreprise").astype(int), eti=(direct["taille"] == "Taille intermédiaire").astype(int)),
+               "sal ~ magasin + reseau + " + " + ".join(f"n_{x}" for x in NIVEAUX[1:]) + " + idf + ge + eti",
+               {**NOMS, "ge": "Grande entreprise", "eti": "Taille intermédiaire"})[1]
+    return {"employeurs": int(df["entreprise"].str.strip().str.lower().nunique()), "trouves": int(trouvees["entreprise"].str.strip().str.lower().nunique()),
+            "offres_trouvees": len(trouvees), "offres_directes": len(direct),
+            "intermediaires": chi2(trouvees, "fam", "intermediaire", ORDRE), "anova": anova(g), "modele": m,
+            "magasin": anova({n: direct.loc[(direct["taille"] == n) & (direct["fam"] == "Magasin"), "sal"].to_numpy() for n in TAILLES.values()}),
+            "par_famille": {f: {n: resume(x) for n in TAILLES.values()
+                                if len(x := direct.loc[(direct["fam"] == f) & (direct["taille"] == n), "sal"].to_numpy()) >= 10} for f in ORDRE}}
 
 
 def main():
-    date, df, libelles = charger()
-    s, total, base, hors = echantillon_salaires(df)
-    res = {"date": date, "libelles": libelles,
-           "echantillon": {"total": total, "cdi_temps_plein": base, "hors_plage": hors, "n": int(len(s)),
-                           "asymetrie": r(stats.skew(s["salaire"]), 2)}}
-    ret, com = s[s["retail"] == 1]["salaire"], s[s["retail"] == 0]["salaire"]
-    res["h1"] = deux_groupes(ret, com, "Retail & expérience client", "Direction commerciale & international")
-    res["h1_par_niveau"] = h1_par_niveau(s)
-    g = s[s["idf"].notna()]
-    res["h2"] = deux_groupes(g[g["idf"] == 1]["salaire"], g[g["idf"] == 0]["salaire"], "Île-de-France", "Hors Île-de-France")
-    res["h3"] = h3_anglais(df)
-    res["anova"] = anova_metiers(s)
-    res["correlation"] = correlation_experience(s)
-    res["regression"] = regression(s)
-    (RACINE / "data" / "analyses.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
-    (RACINE / "analyses.md").write_text(rediger(date, total, res), encoding="utf-8")
-    print(f"Analyses du {date} : data/analyses.json et analyses.md écrits.")
+    d = json.loads((RACINE / "data" / "resume.json").read_text(encoding="utf-8"))
+    df = pd.DataFrame(d["offres"])
+    df["fam"] = df["rome"].map(FAMILLE)
+    df["anglais"] = df["outils"].apply(lambda o: "Anglais" in o)
+    libelles = {m["code"]: m["libelle"] for m in d["metiers"]}
+    s, avant = salaires(df)
+    s = indicatrices(s)
+    ft = df[df["source"] == "France Travail"]
+    sft = s[s["source"] == "France Travail"]
+    par = lambda x, col="fam", ordre=ORDRE: {f: x.loc[x[col] == f, "sal"].to_numpy() for f in ordre}
+    res = {"date": d["date"], "familles": {f: [[c, libelles[c]] for c in FAMILLE if FAMILLE[c] == f] for f in ORDRE},
+           "echantillon": {"offres": len(df), "cdi": avant, "hors_plage": avant - len(s), "salaires": len(s), "ft": len(ft),
+                           "ft_salaires": len(sft), "employeurs": int(df["entreprise"].str.strip().str.lower().nunique()),
+                           "par_source": df["source"].value_counts().to_dict(),
+                           "par_famille": {f: int((df["fam"] == f).sum()) for f in ORDRE}}}
+
+    # H1 — le groupe retail entier face à la direction commerciale
+    ret = s.loc[s["fam"] != "Direction commerciale", "sal"].to_numpy()
+    com = s.loc[s["fam"] == "Direction commerciale", "sal"].to_numpy()
+    res["h1"] = welch(ret, com)
+
+    # H2 — trois familles, puis les sept métiers
+    res["h2"] = anova(par(s))
+    metiers = sorted(FAMILLE, key=lambda c: np.median(s.loc[s["rome"] == c, "sal"]))
+    res["metiers"] = [{"code": c, "libelle": libelles[c], "famille": FAMILLE[c], **resume(s.loc[s["rome"] == c, "sal"].to_numpy())} for c in metiers]
+    res["points"] = {f: sorted(int(x) for x in v) for f, v in par(s).items()}
+    res["niveaux"] = {f: {nv: resume(x) for nv in NIVEAUX if len(x := s.loc[(s["fam"] == f) & (s["niveau"] == nv), "sal"].to_numpy()) >= 10} for f in ORDRE}
+
+    # H3 — toutes choses égales par ailleurs : France Travail seul, la seule source qui donne l'expérience
+    e = sft[sft["exp_ans"].notna()].copy()
+    niv = " + ".join(f"n_{x}" for x in NIVEAUX[1:])
+    e["anglais"] = e["anglais"].astype(int)
+    formules = [("Famille seule", "sal ~ magasin + reseau"), ("+ niveau de poste", f"sal ~ magasin + reseau + {niv}"),
+                ("+ expérience et région", f"sal ~ magasin + reseau + {niv} + exp_ans + idf")]
+    res["h3"] = {"modeles": []}
+    for nom, f in formules:
+        m, x = modele(e, f, NOMS)
+        res["h3"]["modeles"].append({"nom": nom, **x})
+    res["h3"]["ecart_type_residuel"] = r(math.sqrt(m.scale), 0)
+    res["h3"]["log"] = modele(e.assign(sal=np.log(e["sal"])), formules[-1][1], NOMS)[1]
+    toutes = s.assign(sal=np.log(s["sal"]))
+    res["h3"]["log_toutes_sources"] = modele(toutes, f"sal ~ magasin + reseau + {niv} + idf + C(source, Treatment('France Travail'))", NOMS)[1]
+    res["h3"]["avec_anglais"] = modele(e, formules[-1][1] + " + anglais", NOMS)[1]
+    pe, sp = stats.pearsonr(e["exp_ans"], e["sal"]), stats.spearmanr(e["exp_ans"], e["sal"])
+    res["experience"] = {"n": len(e), "r": r(pe.statistic, 2), "p": float(pe.pvalue), "rho": r(sp.statistic, 2), "p_rho": float(sp.pvalue),
+                         "par_famille": {f: r(e.loc[e["fam"] == f, "exp_ans"].mean(), 1) for f in ORDRE}}
+
+    # H4 — l'Île-de-France : l'écart brut, puis ce qu'il en reste
+    loc = s[s["dep"].fillna("") != ""]
+    res["h4"] = welch(loc.loc[loc["idf"] == 1, "sal"].to_numpy(), loc.loc[loc["idf"] == 0, "sal"].to_numpy())
+    res["h4"]["ft"] = welch(e.loc[e["idf"] == 1, "sal"].to_numpy(), e.loc[e["idf"] == 0, "sal"].to_numpy())
+    res["h4"]["exp"] = [r(e.loc[e["idf"] == i, "exp_ans"].mean(), 1) for i in (1, 0)]
+
+    # H5, H6 — deux qualitatives, sur France Travail (les autres sources n'ont ni expérience ni description)
+    avec_exp = ft[ft["exp_exige"].notna()].copy()
+    avec_exp["debutant"] = (avec_exp["exp_exige"] == "D") | (avec_exp["exp_ans"] == 0)
+    res["h5"] = chi2(avec_exp, "fam", "debutant", ORDRE)
+    res["h5"]["metiers"] = {c: [r(100 * g["debutant"].mean(), 1), len(g)] for c, g in avec_exp.groupby("rome")}
+    res["h6"] = chi2(ft, "fam", "anglais", ORDRE)
+    res["h6"]["metiers"] = {c: [r(100 * g["anglais"].mean(), 1), len(g)] for c, g in ft.groupby("rome")}
+
+    # Qui affiche un salaire ? Le biais de sélection, mesuré
+    a = {f: np.sum([d["affichage"][c] for c in FAMILLE if FAMILLE[c] == f], axis=0) for f in ORDRE}
+    res["affichage"] = {f: [int(x[0]), int(x[1]), r(100 * x[1] / x[0], 1)] for f, x in a.items()}
+
+    # Le témoin marketing : même source, même jour ; puis le même marché deux mois plus tard
+    t = json.loads((RACINE / "data" / "temoin.json").read_text(encoding="utf-8"))
+    mk = [salaires(pd.DataFrame(x["offres"], columns=t["champs"]))[0] for x in t["extractions"]]
+    res["temoin"] = {"dates": [x["date"] for x in t["extractions"]], "metiers": len(t["metiers"]),
+                     "anova": anova({**par(sft), "Marketing": mk[0]["sal"].to_numpy()}),
+                     "stabilite": welch(mk[1]["sal"].to_numpy(), mk[0]["sal"].to_numpy())}
+
+    # Robustesse : la conclusion tient-elle si l'on change une décision ?
+    un = s.assign(e=s["entreprise"].str.lower()).groupby(["e", "rome", "niveau"], as_index=False).agg(sal=("sal", "median"), fam=("fam", "first"))
+    variantes = [("Choix retenu", s), ("France Travail seul", sft), ("Sans France Travail", s[s["source"] != "France Travail"]),
+                 ("Une seule offre par employeur, métier et niveau", un), ("Bas de la fourchette au lieu du milieu", s.assign(sal=s["smin"])),
+                 ("Sans les fourchettes trop larges (plus du simple au double)", s[~(s["smax"] > 2 * s["smin"])])]
+    res["robustesse"] = []
+    for nom, x in variantes:
+        g = par(x)
+        res["robustesse"].append({"nom": nom, "n": len(x), "medianes": [r(np.median(v), 0) for v in g.values()], "moyennes": [r(v.mean(), 0) for v in g.values()],
+                                  "d_magasin": r(d_cohen(g["Magasin"], g["Direction commerciale"]), 2),
+                                  "d_reseau": r(d_cohen(g["Réseau et client"], g["Direction commerciale"]), 2),
+                                  "p_magasin": float(stats.ttest_ind(g["Magasin"], g["Direction commerciale"], equal_var=False).pvalue),
+                                  "p_reseau": float(stats.ttest_ind(g["Réseau et client"], g["Direction commerciale"], equal_var=False).pvalue)})
+
+    # H7 — le croisement avec la base des entreprises : taille et activité de l'employeur
+    f = RACINE / "data" / "entreprises.json"
+    if f.exists():
+        res["entreprises"] = entreprises(df, s, json.loads(f.read_text(encoding="utf-8")))
+
+    (RACINE / "data" / "analyses.json").write_text(json.dumps(res, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return res
 
 
 if __name__ == "__main__":
-    main()
+    x = main()
+    x.pop("points")
+    print(json.dumps(x, ensure_ascii=False, indent=None))

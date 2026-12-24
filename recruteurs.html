@@ -4,10 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Qui recrute — retail, expérience client et direction commerciale internationale</title>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<link rel="stylesheet" href="assets/commun.css?v=7">
+<script src="assets/vendor/chart.umd.js"></script>
+<link rel="stylesheet" href="assets/commun.css?v=8">
+<link rel="stylesheet" href="assets/site.css?v=1">
 </head>
-<body>
+<body class="explorer">
+<script src="assets/nav.js?v=1"></script>
 <main>
   <div id="nav-ici"></div>
   <h1>Qui recrute</h1>
@@ -26,10 +28,9 @@
   <div class="liste" id="liste-offres"></div>
   <p class="note" style="margin-top:10px">Les douze plus récentes de votre sélection. Le reste est dans <code>data/</code> sur le dépôt.</p>
 
-  <footer id="pied"></footer>
 </main>
 
-<script src="assets/commun.js?v=8"></script>
+<script src="assets/commun.js?v=9"></script>
 <script>
 /* ============ Qui recrute ============ */
 function rendre(offres, D) {
@@ -39,7 +40,7 @@ function rendre(offres, D) {
   const ent = compter(offres, o => o.entreprise).slice(0, 10);
   zoneSelonBarres("g-entreprises", ent.length, 34);
   barres("g-entreprises", ent.map(x => enLignes(x[0], 26)), ent.map(x => x[1]), true, " offres");
-  if (ent.length) lecture("l-entreprises", `${ent[0][0]} publie le plus d'offres : ${ent[0][1]} sur ${n} (${pct(ent[0][1], n)} %). ${new Set(offres.map(o => o.entreprise)).size} employeurs différents au total.`);
+  if (ent.length) lecture("l-entreprises", `${ent[0][0]} publie le plus d'offres : ${ent[0][1]} sur ${n} (${pct(ent[0][1], n)} %). ${new Set(offres.map(o => (o.entreprise || "").toLowerCase())).size} employeurs différents au total.`);
   const sec = compter(offres, o => secteurCourt(o.secteur));
   const avecSecteur = offres.filter(o => o.secteur).length;
   if (sec.length) lecture("l-secteurs", `Sur les ${avecSecteur} offres qui précisent leur secteur (${pct(avecSecteur, n)} % de ${n}), « ${sec[0][0]} » arrive en tête avec ${sec[0][1]} offres (${pct(sec[0][1], avecSecteur)} %). Au-delà de 7 secteurs, le reste est regroupé en « Autres ».`);

@@ -103,7 +103,8 @@ const AURA = new Set(["01", "03", "07", "15", "26", "38", "42", "43", "63", "69"
 const IDF = new Set(["75", "77", "78", "91", "92", "93", "94", "95"]);
 const EXPS = ["Débutant accepté", "Moins d'un an", "1 an", "2 ans", "3 ans", "4 ans", "5 ans", "6 ans et plus", "Exigée, sans durée"];
 
-Chart.defaults.font.family = "system-ui, -apple-system, 'Segoe UI', sans-serif";
+Chart.defaults.locale = "fr-FR";
+Chart.defaults.font.family = "Barlow, system-ui, sans-serif";
 Chart.defaults.plugins.legend.display = false;
 
 let D, graphiques = {};
@@ -292,7 +293,7 @@ function filtrer(f) {
    4) NAVIGATION ET PANNEAU DE FILTRES, IDENTIQUES PARTOUT
    ============================================================ */
 const PAGES = [
-  ["index.html", "Accueil"],
+  ["explorer.html", "Vue d'ensemble"],
   ["salaires.html", "Ce que ça paie"],
   ["exigences.html", "Ce qu'on vous demande"],
   ["recruteurs.html", "Qui recrute"],
@@ -300,7 +301,7 @@ const PAGES = [
   ["desordre.html", "Qualité des données"],
 ];
 // Chemins relatifs partout : le site vit dans un sous-dossier (/metier/) sur GitHub Pages.
-const PAGE_ICI = (location.pathname.split("/").pop() || "index.html");
+const PAGE_ICI = (location.pathname.split("/").pop() || "explorer.html");
 
 const HTML_FILTRES = `
   <div class="filtres">
@@ -331,19 +332,12 @@ function poserNavEtFiltres() {
     `<a href="${url}"${url === PAGE_ICI ? ' class="ici" aria-current="page"' : ""}>${lib}</a>`).join("") + `</nav>`;
 
   const f = document.getElementById("filtres-ici");
-  if (f) f.outerHTML = (PAGE_ICI === "index.html"
-    // Accueil : le panneau est déplié, c'est le point de départ.
+  if (f) f.outerHTML = (PAGE_ICI === "explorer.html"
+    // Vue d'ensemble : le panneau est déplié, c'est le point de départ.
     ? `<div class="carte">${HTML_FILTRES}</div>`
     // Ailleurs : replié, on vient lire une page, pas refaire ses filtres.
     : `<details class="carte"><summary id="resume-filtres">Filtres</summary>${HTML_FILTRES}</details>`)
     + `<div class="vide" id="aucune" hidden>Aucune offre ne correspond à ces filtres. Recochez un métier, un type de contrat ou un niveau de poste.</div>`;
-
-  const p = document.getElementById("pied");
-  if (p) p.innerHTML =
-    `<p style="margin:0 0 8px"><a href="mouvement.html#limites">Limites de ces chiffres</a></p>
-     Chaîne : API France Travail → <code>scripts/extraire.py</code> → <code>data/brut/</code> (chaque version d'annonce, une seule fois) + <code>data/actives/</code> (les offres du jour) → <code>scripts/resumer.py</code> → <code>data/resume.json</code> → ces pages (GitHub Pages).
-     Une Action GitHub relance la collecte chaque lundi à 8 h (heure de Paris). Identifiants dans les secrets du dépôt, jamais dans le code.
-     Adapté aux métiers du retail, de l'expérience client et de la direction commerciale internationale, à partir du dépôt de démonstration de l'IAE Clermont Auvergne (séminaires métiers).`;
 }
 
 /* ============================================================
