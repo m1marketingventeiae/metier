@@ -4,12 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ce que ça paie — retail, expérience client et direction commerciale internationale</title>
-<script src="assets/vendor/chart.umd.js"></script>
-<link rel="stylesheet" href="assets/commun.css?v=8">
-<link rel="stylesheet" href="assets/site.css?v=1">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="assets/commun.css?v=7">
 </head>
-<body class="explorer">
-<script src="assets/nav.js?v=1"></script>
+<body>
 <main>
   <div id="nav-ici"></div>
   <h1>Ce que ça paie <small>— uniquement les offres qui affichent un salaire</small></h1>
@@ -32,9 +30,10 @@
   </div>
   <p class="note" style="margin-top:12px">Ce sont les salaires <b>affichés</b> : toutes les annonces retenues en affichent un, mais beaucoup d'annonces du marché n'en donnent pas et ont été écartées. Le net mensuel est une estimation (brut × 0,78 / 12, avant impôt sur le revenu). Aucun découpage en classes n'est neutre : les tranches de 10 000 € et les quartiles racontent la même variable de deux façons. <b>Notre choix</b> : les tranches de 10 000 € pour présenter, parce que leurs bornes sont des nombres ronds qu'on retient et qui se lisent comme des échelles de salaire ; les quartiles pour comparer, parce que quatre classes de même effectif ne dépendent pas d'une poignée de très gros salaires. L'histogramme du début, en tranches de 5 000 €, sert à voir la forme de la distribution.</p>
 
+  <footer id="pied"></footer>
 </main>
 
-<script src="assets/commun.js?v=9"></script>
+<script src="assets/commun.js?v=8"></script>
 <script>
 /* ============ Ce que ça paie ============ */
 function rendre(offres, D) {

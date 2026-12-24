@@ -1,11 +1,14 @@
-# La veille, à lancer à la main seulement : les clés France Travail du projet ne sont plus disponibles,
-# l'horaire du lundi a donc été retiré. Avec des clés valides, elle lance l'extraction,
+# La veille : chaque lundi matin, GitHub lance l'extraction France Travail sur ses machines,
 # met à jour data/ et le résumé de la page, et enregistre le tout par un commit.
 # Les identifiants sont dans Settings -> Secrets and variables -> Actions (FT_CLIENT_ID, FT_CLIENT_SECRET).
 name: veille
 
 on:
-  workflow_dispatch:          # et le bouton « Run workflow » pour lancer à la main
+  schedule:
+    # GitHub ne connaît que l'UTC (6 h UTC = 7 h ou 8 h à Paris), et démarre souvent les tâches planifiées
+    # avec du retard, parfois plusieurs heures : on ne teste donc plus l'heure, l'extraction tourne quand GitHub la lance.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:          # et le bouton « Run workflow » pour lancer à la main, à toute heure
 
 permissions:
   contents: write             # le workflow doit pouvoir pousser son commit
